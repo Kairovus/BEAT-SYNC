@@ -1,0 +1,32 @@
+# BEAT//SYNC implementation scaffold
+
+This commit creates the first source scaffold for the architecture described in the project brief.
+
+## What is implemented
+
+- `rtl/input_controller.vhd`: two-flop synchronization, debounce, press/release edges for four buttons.
+- `rtl/song_clock.vhd`: audio-sample-driven sample counter and microsecond song time.
+- `rtl/game_fsm.vhd`: menu, ready, playing, paused, and results states.
+- `rtl/hit_detector.vhd`: four-lane Perfect/Great/Good/Miss windows.
+- `rtl/score_controller.vhd`: score, combo, and max-combo accumulator.
+- `rtl/note_controller.vhd`: one active note per lane for the first prototype.
+- `rtl/graphics_renderer.vhd`: direct 1280×720 lane, judgement-line, and note renderer.
+- `rtl/beat_sync_core.vhd`: wiring example for the gameplay/video core.
+- `software/`: Vitis/FatFs header validation and a minimal PS loader entry point.
+- `tools/bsyn_convert.py`: standard-library-only osu!mania four-key converter.
+- `vivado/add_rtl_sources.tcl`: adds VHDL files without inventing board constraints.
+
+## Important prototype limits
+
+- The note controller intentionally supports one active note per lane. Upgrade it to an active-note pool before dense charts.
+- The renderer assumes the caller supplies pixel coordinates and active-video timing. Instantiate VTC/AXI4-Stream to Video Out/RGB2DVI in Vivado.
+- HDMI audio is not implemented here. RGB2DVI is video-only; audio requires a verified HDMI TX subsystem or a separate custom data-island/TMDS implementation.
+- `software/src/main.c` will not build until Vivado generates `XPAR_BEAT_SYNC_REGS_0_S00_AXI_BASEADDR` and the Vitis BSP provides FatFs/Xilinx headers.
+- No XDC was created because Zybo Z7-10 pin mappings must come from the exact Digilent board files and revision.
+
+## First Vivado actions
+
+1. Run `vivado/add_rtl_sources.tcl` with `BEAT-SYNC.xpr` open.
+2. Add the Zybo Z7-10 PS7 board preset, enable DDR3L, SD0, QSPI, UART, GP0, HP0, FCLK_CLK0, and IRQ_F2P.
+3. Add SmartConnect, AXI BRAM Controller, Block Memory Generator, Clocking Wizard, Processor System Reset, VTC, AXI4-Stream to Video Out, and Digilent RGB2DVI.
+4. Add the exact board XDC and run synthesis before adding DMA or HDMI audio.
