@@ -1,3 +1,16 @@
-./agents
+# Agent configuration
+.agents/
 
-./venv
+# Python virtual environment
+.venv/
+
+# Vivado generated files
+*.cache/
+*.runs/
+*.sim/
+*.hw/
+*.ip_user_files/
+
+# Python cache
+__pycache__/
+*.pyc
