@@ -1,5 +1,7 @@
 # BEAT//SYNC implementation scaffold
 
+This file records the initial scaffold. The reviewed foundation contracts now live in [`docs/architecture.md`](docs/architecture.md), [`docs/interfaces.md`](docs/interfaces.md), [`docs/beatmap-format.md`](docs/beatmap-format.md), and [`docs/implementation-plan.md`](docs/implementation-plan.md).
+
 This commit creates the first source scaffold for the architecture described in the project brief.
 
 ## What is implemented
@@ -23,6 +25,8 @@ This commit creates the first source scaffold for the architecture described in 
 - HDMI audio is not implemented here. RGB2DVI is video-only; audio requires a verified HDMI TX subsystem or a separate custom data-island/TMDS implementation.
 - `software/src/main.c` will not build until Vivado generates `XPAR_BEAT_SYNC_REGS_0_S00_AXI_BASEADDR` and the Vitis BSP provides FatFs/Xilinx headers.
 - No XDC was created because Zybo Z7-10 pin mappings must come from the exact Digilent board files and revision.
+
+The scaffold is not a completed or hardware-validated game. There are no committed VHDL testbenches, no implemented AXI register/chart-memory path, and no evidence of synthesis or hardware execution yet. See [`docs/task-list.md`](docs/task-list.md) for the next reviewable work.
 
 ## First Vivado actions
 
