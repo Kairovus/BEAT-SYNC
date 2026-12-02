@@ -26,28 +26,6 @@ entity video_timing is
     field_o     : out std_logic
   );
 
-  attribute X_INTERFACE_INFO : string;
-  attribute X_INTERFACE_PARAMETER : string;
-  attribute X_INTERFACE_INFO of pixel_clk_i : signal is
-    "xilinx.com:signal:clock:1.0 pixel_clk CLK";
-  attribute X_INTERFACE_PARAMETER of pixel_clk_i : signal is
-    "XIL_INTERFACENAME pixel_clk, ASSOCIATED_RESET rst_i, FREQ_HZ 74250000";
-  attribute X_INTERFACE_INFO of rst_i : signal is
-    "xilinx.com:signal:reset:1.0 rst_i RST";
-  attribute X_INTERFACE_PARAMETER of rst_i : signal is
-    "XIL_INTERFACENAME rst_i, POLARITY ACTIVE_HIGH";
-  attribute X_INTERFACE_INFO of hsync_o : signal is
-    "xilinx.com:interface:video_timing:2.0 VTC_TIMING HSYNC";
-  attribute X_INTERFACE_INFO of hblank_o : signal is
-    "xilinx.com:interface:video_timing:2.0 VTC_TIMING HBLANK";
-  attribute X_INTERFACE_INFO of vsync_o : signal is
-    "xilinx.com:interface:video_timing:2.0 VTC_TIMING VSYNC";
-  attribute X_INTERFACE_INFO of vblank_o : signal is
-    "xilinx.com:interface:video_timing:2.0 VTC_TIMING VBLANK";
-  attribute X_INTERFACE_INFO of active_o : signal is
-    "xilinx.com:interface:video_timing:2.0 VTC_TIMING ACTIVE_VIDEO";
-  attribute X_INTERFACE_INFO of field_o : signal is
-    "xilinx.com:interface:video_timing:2.0 VTC_TIMING FIELD";
 end entity;
 
 architecture rtl of video_timing is

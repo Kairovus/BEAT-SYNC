@@ -21,7 +21,23 @@ Warnings observed:
 
 ## Milestone 2 — HDMI video timing and test pattern
 
-Status: pending.
+Status: repository sources and Vivado block-design integration complete;
+physical-board validation pending.
+
+- Existing repository sources now provide `video_timing.vhd` and
+  `test_pattern.vhd` for the 1280×720 progressive raster and RBG-packed
+  RGB2DVI data.
+- Milestone-2 block-design automation removes the temporary external timing
+  and RGB boundaries, instantiates both VHDL modules, and connects the raster
+  directly to RGB2DVI.
+- Focused VHDL-2008 testbenches cover the raster counter, sync/blanking,
+  color bars, timing pass-through, and reset behavior.
+- Vivado 2026.1 XSim passes both committed VHDL-2008 testbenches.
+- The block design validates after integration and is saved in
+  `system_design.bd`.
+
+Exit criteria remain hardware-dependent: run both testbenches, synthesis,
+implementation, and confirm 720p timing/HDMI output on the target monitor.
 
 ## Milestone 3 — XDC constraints and HDMI integration
 

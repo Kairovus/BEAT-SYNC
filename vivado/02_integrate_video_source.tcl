@@ -44,7 +44,7 @@ foreach port_name {vtc_timing rgb_source} {
 set_property -dict [list \
     CONFIG.VIDEO_MODE {720p} \
     CONFIG.enable_generation {false} \
-    CONFIG.enable_detection {true} \
+    CONFIG.enable_detection {false} \
     CONFIG.auto_generation_mode {false} \
     CONFIG.max_clocks_per_line {2048} \
     CONFIG.max_lines_per_frame {2048} \
@@ -53,8 +53,8 @@ set_property -dict [list \
 set det_clken [get_bd_pins -quiet v_tc_0/det_clken]
 if {[llength $det_clken]} {
     set old_net [get_bd_nets -quiet -of_objects $det_clken]
-    if {[llength $old_net]} { disconnect_bd_net -net [lindex $old_net 0] $det_clken }
-    connect_bd_net [get_bd_pins tie_high/dout] $det_clken
+    if {[llength $old_net]} { delete_bd_objs $old_net }
+    connect_bd_net [get_bd_pins tie_low/dout] $det_clken
 }
 set gen_clken [get_bd_pins -quiet v_tc_0/gen_clken]
 if {[llength $gen_clken]} {
@@ -72,23 +72,55 @@ if {![llength $pattern_cell]} {
     set pattern_cell [create_bd_cell -type module -reference test_pattern test_pattern_0]
 }
 
-set timing_interfaces [get_bd_intf_pins -of_objects $timing_cell]
-set pattern_interfaces [get_bd_intf_pins -of_objects $pattern_cell]
-if {[llength $timing_interfaces] != 1 || [llength $pattern_interfaces] != 1} {
-    error "Expected one VTC timing interface and one RGB video interface on the custom modules."
+proc connect_bd_net_once {source dest} {
+    set source_pins [get_bd_pins -quiet $source]
+    set dest_pins [get_bd_pins -quiet $dest]
+    if {[llength $source_pins] != 1 || [llength $dest_pins] != 1} {
+        error "Could not resolve one-time net endpoints: $source -> $dest"
+    }
+    set source_net [get_bd_nets -quiet -of_objects $source_pins]
+    set dest_net [get_bd_nets -quiet -of_objects $dest_pins]
+    if {[llength $source_net] && [llength $dest_net] && $source_net == $dest_net} {
+        return
+    }
+    connect_bd_net $source_pins $dest_pins
 }
 
-connect_bd_intf_net [lindex $timing_interfaces 0] [get_bd_intf_pins v_tc_0/vtiming_in]
-connect_bd_intf_net [lindex $pattern_interfaces 0] [get_bd_intf_pins rgb2dvi_0/RGB]
+connect_bd_net_once clk_wiz_0/clk_out1 video_timing_0/pixel_clk_i
+connect_bd_net_once rst_pixel/peripheral_reset video_timing_0/rst_i
+connect_bd_net_once video_timing_0/pixel_x_o test_pattern_0/pixel_x_i
+connect_bd_net_once video_timing_0/pixel_y_o test_pattern_0/pixel_y_i
+connect_bd_net_once video_timing_0/hsync_o test_pattern_0/hsync_i
+connect_bd_net_once video_timing_0/vsync_o test_pattern_0/vsync_i
+connect_bd_net_once video_timing_0/active_o test_pattern_0/active_i
 
-connect_bd_net [get_bd_pins clk_wiz_0/clk_out1] [get_bd_pins video_timing_0/pixel_clk_i]
-connect_bd_net [get_bd_pins rst_pixel/peripheral_reset] [get_bd_pins video_timing_0/rst_i]
-connect_bd_net [get_bd_pins video_timing_0/pixel_x_o] [get_bd_pins test_pattern_0/pixel_x_i]
-connect_bd_net [get_bd_pins video_timing_0/pixel_y_o] [get_bd_pins test_pattern_0/pixel_y_i]
-connect_bd_net [get_bd_pins video_timing_0/hsync_o] [get_bd_pins test_pattern_0/hsync_i]
-connect_bd_net [get_bd_pins video_timing_0/vsync_o] [get_bd_pins test_pattern_0/vsync_i]
-connect_bd_net [get_bd_pins video_timing_0/active_o] [get_bd_pins test_pattern_0/active_i]
+# RGB2DVI consumes vid_io_rtl physical pins.  RBG-packed data is intentional:
+# test_pattern.vhd places R in bits[23:16], B in [15:8], G in [7:0].
+set source_rgb [get_bd_pins -quiet /test_pattern_0/rgb_o]
+set source_active [get_bd_pins -quiet /test_pattern_0/active_video_o]
+set source_hsync [get_bd_pins -quiet /test_pattern_0/hsync_o]
+set source_vsync [get_bd_pins -quiet /test_pattern_0/vsync_o]
+set dest_rgb [get_bd_pins -quiet /rgb2dvi_0/vid_pData]
+set dest_active [get_bd_pins -quiet /rgb2dvi_0/vid_pVDE]
+set dest_hsync [get_bd_pins -quiet /rgb2dvi_0/vid_pHSync]
+set dest_vsync [get_bd_pins -quiet /rgb2dvi_0/vid_pVSync]
+
+foreach {source_pin dest_pin} [list \
+    $source_rgb $dest_rgb \
+    $source_active $dest_active \
+    $source_hsync $dest_hsync \
+    $source_vsync $dest_vsync] {
+    if {[llength $source_pin] == 0 || [llength $dest_pin] == 0} {
+        error "Could not resolve RGB2DVI source/destination pin"
+    }
+    set source_net [get_bd_nets -quiet -of_objects $source_pin]
+    set dest_net [get_bd_nets -quiet -of_objects $dest_pin]
+    if {![llength $source_net] || ![llength $dest_net] || $source_net != $dest_net} {
+        if {[llength $dest_net]} { delete_bd_objs $dest_net }
+        connect_bd_net $source_pin $dest_pin
+    }
+}
 
 validate_bd_design
 save_bd_design
-puts "Milestone 2 integrated: VTC detector is monitoring the generated 720p raster; RGB color bars drive RGB2DVI."
+puts "Milestone 2 integrated: the VHDL 720p raster and color bars drive RGB2DVI."

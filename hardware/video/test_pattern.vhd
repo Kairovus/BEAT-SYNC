@@ -20,15 +20,6 @@ entity test_pattern is
     active_video_o : out std_logic
   );
 
-  attribute X_INTERFACE_INFO : string;
-  attribute X_INTERFACE_INFO of rgb_o : signal is
-    "xilinx.com:interface:vid_io:1.0 RGB DATA";
-  attribute X_INTERFACE_INFO of active_video_o : signal is
-    "xilinx.com:interface:vid_io:1.0 RGB ACTIVE_VIDEO";
-  attribute X_INTERFACE_INFO of hsync_o : signal is
-    "xilinx.com:interface:vid_io:1.0 RGB HSYNC";
-  attribute X_INTERFACE_INFO of vsync_o : signal is
-    "xilinx.com:interface:vid_io:1.0 RGB VSYNC";
 end entity;
 
 architecture rtl of test_pattern is
@@ -69,7 +60,7 @@ begin
       end case;
     end if;
 
-    -- Digilent RGB2DVI v1.4 expects the byte order R,B,G on vid_pData.
+    -- Digilent RGB2DVI v1.4 receives RBG-packed data on vid_pData.
     rgb_o <= red & blue & green;
   end process;
 end architecture;

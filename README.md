@@ -46,7 +46,15 @@ It currently accepts four-key osu!mania charts and emits BSYN v1 records. The li
 
 ## Validation status
 
-There are currently no committed VHDL testbenches, no completed AXI register/chart-memory integration, and no board-specific XDC in the repository. The first implementation milestone is to lock the interfaces and add focused simulation testbenches before expanding the gameplay RTL.
+Milestone 2 now has repository sources and VHDL testbenches for the 1280×720
+raster and RGB test pattern. Run the behavioral checks with:
+
+```text
+vivado -mode batch -source vivado/run_milestone2_sim.tcl
+```
+
+AXI register/chart-memory integration and board-specific XDC remain pending.
+There is no synthesis or hardware-validation result yet.
 
 ## Manual hardware work
 
