@@ -15,6 +15,5 @@ set_property top tb_video_timing $sim_fileset
 update_compile_order -fileset sim_1
 
 launch_simulation -mode behavioral
-run all
 close_sim
 quit

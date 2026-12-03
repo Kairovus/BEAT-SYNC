@@ -135,4 +135,5 @@ The initial Vivado helper already adds `rtl/*.vhd`, and the checked-in project/s
 - Dense charts exceed the current one-active-note-per-lane prototype.
 - Video timing, rendering throughput, and text overlays require simulation and timing closure.
 - HDMI audio is a distinct engineering task from RGB2DVI video.
-- No board-specific XDC or physical hardware validation is present yet.
+- An HDMI-only Zybo Z7-10 XDC is present; a full board constraint set and
+  physical hardware validation are still pending.

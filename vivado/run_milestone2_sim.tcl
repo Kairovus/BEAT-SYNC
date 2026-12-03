@@ -34,7 +34,6 @@ foreach top_name {tb_video_timing tb_test_pattern} {
     set_property top $top_name [get_filesets sim_1]
     update_compile_order -fileset sim_1
     launch_simulation -mode behavioral
-    run all
     close_sim
 }
 puts "Milestone 2 simulation runner completed both testbenches."

@@ -1,0 +1,24 @@
+#-----------------------------------------------------------
+# Vivado v2026.1 (64-bit)
+# SW Build 6511674 on Tue Jun 16 11:02:23 MDT 2026
+# IP Build 6504888 on Tue Jun 09 09:05:25 MDT 2026
+# SharedData Build 6501428 on Mon Jun 08 17:34:18 MDT 2026
+# Start of session at: Wed Dec  2 09:17:53 2026
+# Process ID         : 4848
+# Current directory  : D:/Sekola/UIsemester3/PSD/BEAT-SYNC
+# Command line       : vivado.exe -mode batch -source D:\Sekola\UIsemester3\PSD\BEAT-SYNC\vivado\03_integrate_hdmi_constraints.tcl
+# Log file           : D:/Sekola/UIsemester3/PSD/BEAT-SYNC/vivado.log
+# Journal file       : D:/Sekola/UIsemester3/PSD/BEAT-SYNC\vivado.jou
+# Running On         : LAPTOP-Bahari
+# Platform           : Windows 11
+# Operating System   : 26200
+# Processor Detail   : AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx  
+# CPU Frequency      : 2296 MHz
+# CPU Physical cores : 4
+# CPU Logical cores  : 8
+# Host memory        : 16573 MB
+# Swap memory        : 8053 MB
+# Total Virtual      : 24626 MB
+# Available Virtual  : 6850 MB
+#-----------------------------------------------------------
+source {D:\Sekola\UIsemester3\PSD\BEAT-SYNC\vivado\03_integrate_hdmi_constraints.tcl}

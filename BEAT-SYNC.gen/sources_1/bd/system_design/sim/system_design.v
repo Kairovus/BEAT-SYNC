@@ -1,0 +1,378 @@
+//Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+//Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+//--------------------------------------------------------------------------------
+//Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
+//Date        : Wed Dec  2 08:45:21 2026
+//Host        : LAPTOP-Bahari running 64-bit major release  (build 9200)
+//Command     : generate_target system_design.bd
+//Design      : system_design
+//Purpose     : IP block netlist
+//--------------------------------------------------------------------------------
+`timescale 1 ps / 1 ps
+
+(* CORE_GENERATION_INFO = "system_design,IP_Integrator,{x_ipVendor=xilinx.com,x_ipLibrary=BlockDiagram,x_ipName=system_design,x_ipVersion=1.00.a,x_ipLanguage=VERILOG}" *) (* HW_HANDOFF = "system_design.hwdef" *) 
+module system_design
+   (DDR_addr,
+    DDR_ba,
+    DDR_cas_n,
+    DDR_ck_n,
+    DDR_ck_p,
+    DDR_cke,
+    DDR_cs_n,
+    DDR_dm,
+    DDR_dq,
+    DDR_dqs_n,
+    DDR_dqs_p,
+    DDR_odt,
+    DDR_ras_n,
+    DDR_reset_n,
+    DDR_we_n,
+    FIXED_IO_ddr_vrn,
+    FIXED_IO_ddr_vrp,
+    FIXED_IO_mio,
+    FIXED_IO_ps_clk,
+    FIXED_IO_ps_porb,
+    FIXED_IO_ps_srstb,
+    hdmi_tx_clk_n,
+    hdmi_tx_clk_p,
+    hdmi_tx_data_n,
+    hdmi_tx_data_p);
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR ADDR" *) (* X_INTERFACE_MODE = "Master" *) (* X_INTERFACE_PARAMETER = "XIL_INTERFACENAME DDR, AXI_ARBITRATION_SCHEME TDM, BURST_LENGTH 8, CAN_DEBUG false, CAS_LATENCY 11, CAS_WRITE_LATENCY 11, CS_ENABLED true, DATA_MASK_ENABLED true, DATA_WIDTH 8, MEMORY_TYPE COMPONENTS, MEM_ADDR_MAP ROW_COLUMN_BANK, SLOT Single, TIMEPERIOD_PS 1250" *) inout [14:0]DDR_addr;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR BA" *) inout [2:0]DDR_ba;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR CAS_N" *) inout DDR_cas_n;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR CK_N" *) inout DDR_ck_n;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR CK_P" *) inout DDR_ck_p;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR CKE" *) inout DDR_cke;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR CS_N" *) inout DDR_cs_n;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR DM" *) inout [3:0]DDR_dm;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR DQ" *) inout [31:0]DDR_dq;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR DQS_N" *) inout [3:0]DDR_dqs_n;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR DQS_P" *) inout [3:0]DDR_dqs_p;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR ODT" *) inout DDR_odt;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR RAS_N" *) inout DDR_ras_n;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR RESET_N" *) inout DDR_reset_n;
+  (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR WE_N" *) inout DDR_we_n;
+  (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO DDR_VRN" *) (* X_INTERFACE_MODE = "Master" *) (* X_INTERFACE_PARAMETER = "XIL_INTERFACENAME FIXED_IO, CAN_DEBUG false" *) inout FIXED_IO_ddr_vrn;
+  (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO DDR_VRP" *) inout FIXED_IO_ddr_vrp;
+  (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO MIO" *) inout [53:0]FIXED_IO_mio;
+  (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_CLK" *) inout FIXED_IO_ps_clk;
+  (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_PORB" *) inout FIXED_IO_ps_porb;
+  (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_SRSTB" *) inout FIXED_IO_ps_srstb;
+  (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx CLK_N" *) (* X_INTERFACE_MODE = "Master" *) output hdmi_tx_clk_n;
+  (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx CLK_P" *) output hdmi_tx_clk_p;
+  (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx DATA_N" *) output [2:0]hdmi_tx_data_n;
+  (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx DATA_P" *) output [2:0]hdmi_tx_data_p;
+
+  wire [14:0]DDR_addr;
+  wire [2:0]DDR_ba;
+  wire DDR_cas_n;
+  wire DDR_ck_n;
+  wire DDR_ck_p;
+  wire DDR_cke;
+  wire DDR_cs_n;
+  wire [3:0]DDR_dm;
+  wire [31:0]DDR_dq;
+  wire [3:0]DDR_dqs_n;
+  wire [3:0]DDR_dqs_p;
+  wire DDR_odt;
+  wire DDR_ras_n;
+  wire DDR_reset_n;
+  wire DDR_we_n;
+  wire FIXED_IO_ddr_vrn;
+  wire FIXED_IO_ddr_vrp;
+  wire [53:0]FIXED_IO_mio;
+  wire FIXED_IO_ps_clk;
+  wire FIXED_IO_ps_porb;
+  wire FIXED_IO_ps_srstb;
+  wire [8:0]axi_smc_0_M00_AXI_ARADDR;
+  wire axi_smc_0_M00_AXI_ARREADY;
+  wire axi_smc_0_M00_AXI_ARVALID;
+  wire [8:0]axi_smc_0_M00_AXI_AWADDR;
+  wire axi_smc_0_M00_AXI_AWREADY;
+  wire axi_smc_0_M00_AXI_AWVALID;
+  wire axi_smc_0_M00_AXI_BREADY;
+  wire [1:0]axi_smc_0_M00_AXI_BRESP;
+  wire axi_smc_0_M00_AXI_BVALID;
+  wire [31:0]axi_smc_0_M00_AXI_RDATA;
+  wire axi_smc_0_M00_AXI_RREADY;
+  wire [1:0]axi_smc_0_M00_AXI_RRESP;
+  wire axi_smc_0_M00_AXI_RVALID;
+  wire [31:0]axi_smc_0_M00_AXI_WDATA;
+  wire axi_smc_0_M00_AXI_WREADY;
+  wire [3:0]axi_smc_0_M00_AXI_WSTRB;
+  wire axi_smc_0_M00_AXI_WVALID;
+  wire clk_wiz_0_clk_out1;
+  wire clk_wiz_0_locked;
+  wire hdmi_tx_clk_n;
+  wire hdmi_tx_clk_p;
+  wire [2:0]hdmi_tx_data_n;
+  wire [2:0]hdmi_tx_data_p;
+  wire processing_system7_0_FCLK_CLK0;
+  wire processing_system7_0_FCLK_RESET0_N;
+  wire [31:0]processing_system7_0_M_AXI_GP0_ARADDR;
+  wire [1:0]processing_system7_0_M_AXI_GP0_ARBURST;
+  wire [3:0]processing_system7_0_M_AXI_GP0_ARCACHE;
+  wire [11:0]processing_system7_0_M_AXI_GP0_ARID;
+  wire [3:0]processing_system7_0_M_AXI_GP0_ARLEN;
+  wire [1:0]processing_system7_0_M_AXI_GP0_ARLOCK;
+  wire [2:0]processing_system7_0_M_AXI_GP0_ARPROT;
+  wire [3:0]processing_system7_0_M_AXI_GP0_ARQOS;
+  wire processing_system7_0_M_AXI_GP0_ARREADY;
+  wire [2:0]processing_system7_0_M_AXI_GP0_ARSIZE;
+  wire processing_system7_0_M_AXI_GP0_ARVALID;
+  wire [31:0]processing_system7_0_M_AXI_GP0_AWADDR;
+  wire [1:0]processing_system7_0_M_AXI_GP0_AWBURST;
+  wire [3:0]processing_system7_0_M_AXI_GP0_AWCACHE;
+  wire [11:0]processing_system7_0_M_AXI_GP0_AWID;
+  wire [3:0]processing_system7_0_M_AXI_GP0_AWLEN;
+  wire [1:0]processing_system7_0_M_AXI_GP0_AWLOCK;
+  wire [2:0]processing_system7_0_M_AXI_GP0_AWPROT;
+  wire [3:0]processing_system7_0_M_AXI_GP0_AWQOS;
+  wire processing_system7_0_M_AXI_GP0_AWREADY;
+  wire [2:0]processing_system7_0_M_AXI_GP0_AWSIZE;
+  wire processing_system7_0_M_AXI_GP0_AWVALID;
+  wire [11:0]processing_system7_0_M_AXI_GP0_BID;
+  wire processing_system7_0_M_AXI_GP0_BREADY;
+  wire [1:0]processing_system7_0_M_AXI_GP0_BRESP;
+  wire processing_system7_0_M_AXI_GP0_BVALID;
+  wire [31:0]processing_system7_0_M_AXI_GP0_RDATA;
+  wire [11:0]processing_system7_0_M_AXI_GP0_RID;
+  wire processing_system7_0_M_AXI_GP0_RLAST;
+  wire processing_system7_0_M_AXI_GP0_RREADY;
+  wire [1:0]processing_system7_0_M_AXI_GP0_RRESP;
+  wire processing_system7_0_M_AXI_GP0_RVALID;
+  wire [31:0]processing_system7_0_M_AXI_GP0_WDATA;
+  wire [11:0]processing_system7_0_M_AXI_GP0_WID;
+  wire processing_system7_0_M_AXI_GP0_WLAST;
+  wire processing_system7_0_M_AXI_GP0_WREADY;
+  wire [3:0]processing_system7_0_M_AXI_GP0_WSTRB;
+  wire processing_system7_0_M_AXI_GP0_WVALID;
+  wire [0:0]reset_polarity_Res;
+  wire [0:0]rst_axi_interconnect_aresetn;
+  wire [0:0]rst_axi_peripheral_aresetn;
+  wire [0:0]rst_axi_peripheral_reset;
+  wire [0:0]rst_pixel_peripheral_aresetn;
+  wire [0:0]rst_pixel_peripheral_reset;
+  wire test_pattern_0_active_video_o;
+  wire test_pattern_0_hsync_o;
+  wire [23:0]test_pattern_0_rgb_o;
+  wire test_pattern_0_vsync_o;
+  wire [0:0]tie_low_dout;
+  wire video_timing_0_active_o;
+  wire video_timing_0_hsync_o;
+  wire [11:0]video_timing_0_pixel_x_o;
+  wire [10:0]video_timing_0_pixel_y_o;
+  wire video_timing_0_vsync_o;
+
+  system_design_axi_smc_0_0 axi_smc_0
+       (.M00_AXI_araddr(axi_smc_0_M00_AXI_ARADDR),
+        .M00_AXI_arready(axi_smc_0_M00_AXI_ARREADY),
+        .M00_AXI_arvalid(axi_smc_0_M00_AXI_ARVALID),
+        .M00_AXI_awaddr(axi_smc_0_M00_AXI_AWADDR),
+        .M00_AXI_awready(axi_smc_0_M00_AXI_AWREADY),
+        .M00_AXI_awvalid(axi_smc_0_M00_AXI_AWVALID),
+        .M00_AXI_bready(axi_smc_0_M00_AXI_BREADY),
+        .M00_AXI_bresp(axi_smc_0_M00_AXI_BRESP),
+        .M00_AXI_bvalid(axi_smc_0_M00_AXI_BVALID),
+        .M00_AXI_rdata(axi_smc_0_M00_AXI_RDATA),
+        .M00_AXI_rready(axi_smc_0_M00_AXI_RREADY),
+        .M00_AXI_rresp(axi_smc_0_M00_AXI_RRESP),
+        .M00_AXI_rvalid(axi_smc_0_M00_AXI_RVALID),
+        .M00_AXI_wdata(axi_smc_0_M00_AXI_WDATA),
+        .M00_AXI_wready(axi_smc_0_M00_AXI_WREADY),
+        .M00_AXI_wstrb(axi_smc_0_M00_AXI_WSTRB),
+        .M00_AXI_wvalid(axi_smc_0_M00_AXI_WVALID),
+        .S00_AXI_araddr(processing_system7_0_M_AXI_GP0_ARADDR),
+        .S00_AXI_arburst(processing_system7_0_M_AXI_GP0_ARBURST),
+        .S00_AXI_arcache(processing_system7_0_M_AXI_GP0_ARCACHE),
+        .S00_AXI_arid(processing_system7_0_M_AXI_GP0_ARID),
+        .S00_AXI_arlen(processing_system7_0_M_AXI_GP0_ARLEN),
+        .S00_AXI_arlock(processing_system7_0_M_AXI_GP0_ARLOCK),
+        .S00_AXI_arprot(processing_system7_0_M_AXI_GP0_ARPROT),
+        .S00_AXI_arqos(processing_system7_0_M_AXI_GP0_ARQOS),
+        .S00_AXI_arready(processing_system7_0_M_AXI_GP0_ARREADY),
+        .S00_AXI_arsize(processing_system7_0_M_AXI_GP0_ARSIZE),
+        .S00_AXI_arvalid(processing_system7_0_M_AXI_GP0_ARVALID),
+        .S00_AXI_awaddr(processing_system7_0_M_AXI_GP0_AWADDR),
+        .S00_AXI_awburst(processing_system7_0_M_AXI_GP0_AWBURST),
+        .S00_AXI_awcache(processing_system7_0_M_AXI_GP0_AWCACHE),
+        .S00_AXI_awid(processing_system7_0_M_AXI_GP0_AWID),
+        .S00_AXI_awlen(processing_system7_0_M_AXI_GP0_AWLEN),
+        .S00_AXI_awlock(processing_system7_0_M_AXI_GP0_AWLOCK),
+        .S00_AXI_awprot(processing_system7_0_M_AXI_GP0_AWPROT),
+        .S00_AXI_awqos(processing_system7_0_M_AXI_GP0_AWQOS),
+        .S00_AXI_awready(processing_system7_0_M_AXI_GP0_AWREADY),
+        .S00_AXI_awsize(processing_system7_0_M_AXI_GP0_AWSIZE),
+        .S00_AXI_awvalid(processing_system7_0_M_AXI_GP0_AWVALID),
+        .S00_AXI_bid(processing_system7_0_M_AXI_GP0_BID),
+        .S00_AXI_bready(processing_system7_0_M_AXI_GP0_BREADY),
+        .S00_AXI_bresp(processing_system7_0_M_AXI_GP0_BRESP),
+        .S00_AXI_bvalid(processing_system7_0_M_AXI_GP0_BVALID),
+        .S00_AXI_rdata(processing_system7_0_M_AXI_GP0_RDATA),
+        .S00_AXI_rid(processing_system7_0_M_AXI_GP0_RID),
+        .S00_AXI_rlast(processing_system7_0_M_AXI_GP0_RLAST),
+        .S00_AXI_rready(processing_system7_0_M_AXI_GP0_RREADY),
+        .S00_AXI_rresp(processing_system7_0_M_AXI_GP0_RRESP),
+        .S00_AXI_rvalid(processing_system7_0_M_AXI_GP0_RVALID),
+        .S00_AXI_wdata(processing_system7_0_M_AXI_GP0_WDATA),
+        .S00_AXI_wid(processing_system7_0_M_AXI_GP0_WID),
+        .S00_AXI_wlast(processing_system7_0_M_AXI_GP0_WLAST),
+        .S00_AXI_wready(processing_system7_0_M_AXI_GP0_WREADY),
+        .S00_AXI_wstrb(processing_system7_0_M_AXI_GP0_WSTRB),
+        .S00_AXI_wvalid(processing_system7_0_M_AXI_GP0_WVALID),
+        .aclk(processing_system7_0_FCLK_CLK0),
+        .aresetn(rst_axi_interconnect_aresetn));
+  system_design_clk_wiz_0_0 clk_wiz_0
+       (.clk_in1(processing_system7_0_FCLK_CLK0),
+        .clk_out1(clk_wiz_0_clk_out1),
+        .locked(clk_wiz_0_locked),
+        .reset(rst_axi_peripheral_reset));
+  system_design_processing_system7_0_0 processing_system7_0
+       (.DDR_Addr(DDR_addr),
+        .DDR_BankAddr(DDR_ba),
+        .DDR_CAS_n(DDR_cas_n),
+        .DDR_CKE(DDR_cke),
+        .DDR_CS_n(DDR_cs_n),
+        .DDR_Clk(DDR_ck_p),
+        .DDR_Clk_n(DDR_ck_n),
+        .DDR_DM(DDR_dm),
+        .DDR_DQ(DDR_dq),
+        .DDR_DQS(DDR_dqs_p),
+        .DDR_DQS_n(DDR_dqs_n),
+        .DDR_DRSTB(DDR_reset_n),
+        .DDR_ODT(DDR_odt),
+        .DDR_RAS_n(DDR_ras_n),
+        .DDR_VRN(FIXED_IO_ddr_vrn),
+        .DDR_VRP(FIXED_IO_ddr_vrp),
+        .DDR_WEB(DDR_we_n),
+        .FCLK_CLK0(processing_system7_0_FCLK_CLK0),
+        .FCLK_RESET0_N(processing_system7_0_FCLK_RESET0_N),
+        .MIO(FIXED_IO_mio),
+        .M_AXI_GP0_ACLK(processing_system7_0_FCLK_CLK0),
+        .M_AXI_GP0_ARADDR(processing_system7_0_M_AXI_GP0_ARADDR),
+        .M_AXI_GP0_ARBURST(processing_system7_0_M_AXI_GP0_ARBURST),
+        .M_AXI_GP0_ARCACHE(processing_system7_0_M_AXI_GP0_ARCACHE),
+        .M_AXI_GP0_ARID(processing_system7_0_M_AXI_GP0_ARID),
+        .M_AXI_GP0_ARLEN(processing_system7_0_M_AXI_GP0_ARLEN),
+        .M_AXI_GP0_ARLOCK(processing_system7_0_M_AXI_GP0_ARLOCK),
+        .M_AXI_GP0_ARPROT(processing_system7_0_M_AXI_GP0_ARPROT),
+        .M_AXI_GP0_ARQOS(processing_system7_0_M_AXI_GP0_ARQOS),
+        .M_AXI_GP0_ARREADY(processing_system7_0_M_AXI_GP0_ARREADY),
+        .M_AXI_GP0_ARSIZE(processing_system7_0_M_AXI_GP0_ARSIZE),
+        .M_AXI_GP0_ARVALID(processing_system7_0_M_AXI_GP0_ARVALID),
+        .M_AXI_GP0_AWADDR(processing_system7_0_M_AXI_GP0_AWADDR),
+        .M_AXI_GP0_AWBURST(processing_system7_0_M_AXI_GP0_AWBURST),
+        .M_AXI_GP0_AWCACHE(processing_system7_0_M_AXI_GP0_AWCACHE),
+        .M_AXI_GP0_AWID(processing_system7_0_M_AXI_GP0_AWID),
+        .M_AXI_GP0_AWLEN(processing_system7_0_M_AXI_GP0_AWLEN),
+        .M_AXI_GP0_AWLOCK(processing_system7_0_M_AXI_GP0_AWLOCK),
+        .M_AXI_GP0_AWPROT(processing_system7_0_M_AXI_GP0_AWPROT),
+        .M_AXI_GP0_AWQOS(processing_system7_0_M_AXI_GP0_AWQOS),
+        .M_AXI_GP0_AWREADY(processing_system7_0_M_AXI_GP0_AWREADY),
+        .M_AXI_GP0_AWSIZE(processing_system7_0_M_AXI_GP0_AWSIZE),
+        .M_AXI_GP0_AWVALID(processing_system7_0_M_AXI_GP0_AWVALID),
+        .M_AXI_GP0_BID(processing_system7_0_M_AXI_GP0_BID),
+        .M_AXI_GP0_BREADY(processing_system7_0_M_AXI_GP0_BREADY),
+        .M_AXI_GP0_BRESP(processing_system7_0_M_AXI_GP0_BRESP),
+        .M_AXI_GP0_BVALID(processing_system7_0_M_AXI_GP0_BVALID),
+        .M_AXI_GP0_RDATA(processing_system7_0_M_AXI_GP0_RDATA),
+        .M_AXI_GP0_RID(processing_system7_0_M_AXI_GP0_RID),
+        .M_AXI_GP0_RLAST(processing_system7_0_M_AXI_GP0_RLAST),
+        .M_AXI_GP0_RREADY(processing_system7_0_M_AXI_GP0_RREADY),
+        .M_AXI_GP0_RRESP(processing_system7_0_M_AXI_GP0_RRESP),
+        .M_AXI_GP0_RVALID(processing_system7_0_M_AXI_GP0_RVALID),
+        .M_AXI_GP0_WDATA(processing_system7_0_M_AXI_GP0_WDATA),
+        .M_AXI_GP0_WID(processing_system7_0_M_AXI_GP0_WID),
+        .M_AXI_GP0_WLAST(processing_system7_0_M_AXI_GP0_WLAST),
+        .M_AXI_GP0_WREADY(processing_system7_0_M_AXI_GP0_WREADY),
+        .M_AXI_GP0_WSTRB(processing_system7_0_M_AXI_GP0_WSTRB),
+        .M_AXI_GP0_WVALID(processing_system7_0_M_AXI_GP0_WVALID),
+        .PS_CLK(FIXED_IO_ps_clk),
+        .PS_PORB(FIXED_IO_ps_porb),
+        .PS_SRSTB(FIXED_IO_ps_srstb),
+        .USB0_VBUS_PWRFAULT(1'b0));
+  system_design_reset_polarity_0 reset_polarity
+       (.Op1(processing_system7_0_FCLK_RESET0_N),
+        .Res(reset_polarity_Res));
+  system_design_rgb2dvi_0_0 rgb2dvi_0
+       (.PixelClk(clk_wiz_0_clk_out1),
+        .TMDS_Clk_n(hdmi_tx_clk_n),
+        .TMDS_Clk_p(hdmi_tx_clk_p),
+        .TMDS_Data_n(hdmi_tx_data_n),
+        .TMDS_Data_p(hdmi_tx_data_p),
+        .aRst(rst_pixel_peripheral_reset),
+        .vid_pData(test_pattern_0_rgb_o),
+        .vid_pHSync(test_pattern_0_hsync_o),
+        .vid_pVDE(test_pattern_0_active_video_o),
+        .vid_pVSync(test_pattern_0_vsync_o));
+  system_design_rst_axi_0 rst_axi
+       (.aux_reset_in(tie_low_dout),
+        .dcm_locked(1'b1),
+        .ext_reset_in(reset_polarity_Res),
+        .interconnect_aresetn(rst_axi_interconnect_aresetn),
+        .mb_debug_sys_rst(tie_low_dout),
+        .peripheral_aresetn(rst_axi_peripheral_aresetn),
+        .peripheral_reset(rst_axi_peripheral_reset),
+        .slowest_sync_clk(processing_system7_0_FCLK_CLK0));
+  system_design_rst_pixel_0 rst_pixel
+       (.aux_reset_in(tie_low_dout),
+        .dcm_locked(clk_wiz_0_locked),
+        .ext_reset_in(reset_polarity_Res),
+        .mb_debug_sys_rst(tie_low_dout),
+        .peripheral_aresetn(rst_pixel_peripheral_aresetn),
+        .peripheral_reset(rst_pixel_peripheral_reset),
+        .slowest_sync_clk(clk_wiz_0_clk_out1));
+  system_design_test_pattern_0_0 test_pattern_0
+       (.active_i(video_timing_0_active_o),
+        .active_video_o(test_pattern_0_active_video_o),
+        .hsync_i(video_timing_0_hsync_o),
+        .hsync_o(test_pattern_0_hsync_o),
+        .pixel_x_i(video_timing_0_pixel_x_o),
+        .pixel_y_i(video_timing_0_pixel_y_o),
+        .rgb_o(test_pattern_0_rgb_o),
+        .vsync_i(video_timing_0_vsync_o),
+        .vsync_o(test_pattern_0_vsync_o));
+  system_design_tie_high_0 tie_high
+       ();
+  system_design_tie_low_0 tie_low
+       (.dout(tie_low_dout));
+  system_design_v_tc_0_0 v_tc_0
+       (.active_video_in(1'b0),
+        .clk(clk_wiz_0_clk_out1),
+        .clken(1'b1),
+        .det_clken(tie_low_dout),
+        .hblank_in(1'b0),
+        .hsync_in(1'b0),
+        .resetn(rst_pixel_peripheral_aresetn),
+        .s_axi_aclk(processing_system7_0_FCLK_CLK0),
+        .s_axi_aclken(1'b1),
+        .s_axi_araddr(axi_smc_0_M00_AXI_ARADDR),
+        .s_axi_aresetn(rst_axi_peripheral_aresetn),
+        .s_axi_arready(axi_smc_0_M00_AXI_ARREADY),
+        .s_axi_arvalid(axi_smc_0_M00_AXI_ARVALID),
+        .s_axi_awaddr(axi_smc_0_M00_AXI_AWADDR),
+        .s_axi_awready(axi_smc_0_M00_AXI_AWREADY),
+        .s_axi_awvalid(axi_smc_0_M00_AXI_AWVALID),
+        .s_axi_bready(axi_smc_0_M00_AXI_BREADY),
+        .s_axi_bresp(axi_smc_0_M00_AXI_BRESP),
+        .s_axi_bvalid(axi_smc_0_M00_AXI_BVALID),
+        .s_axi_rdata(axi_smc_0_M00_AXI_RDATA),
+        .s_axi_rready(axi_smc_0_M00_AXI_RREADY),
+        .s_axi_rresp(axi_smc_0_M00_AXI_RRESP),
+        .s_axi_rvalid(axi_smc_0_M00_AXI_RVALID),
+        .s_axi_wdata(axi_smc_0_M00_AXI_WDATA),
+        .s_axi_wready(axi_smc_0_M00_AXI_WREADY),
+        .s_axi_wstrb(axi_smc_0_M00_AXI_WSTRB),
+        .s_axi_wvalid(axi_smc_0_M00_AXI_WVALID),
+        .sof_state(1'b0),
+        .vblank_in(1'b0),
+        .vsync_in(1'b0));
+  system_design_video_timing_0_0 video_timing_0
+       (.active_o(video_timing_0_active_o),
+        .hsync_o(video_timing_0_hsync_o),
+        .pixel_clk_i(clk_wiz_0_clk_out1),
+        .pixel_x_o(video_timing_0_pixel_x_o),
+        .pixel_y_o(video_timing_0_pixel_y_o),
+        .rst_i(rst_pixel_peripheral_reset),
+        .vsync_o(video_timing_0_vsync_o));
+endmodule

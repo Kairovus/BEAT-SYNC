@@ -53,9 +53,15 @@ raster and RGB test pattern. Run the behavioral checks with:
 vivado -mode batch -source vivado/run_milestone2_sim.tcl
 ```
 
-AXI register/chart-memory integration and board-specific XDC remain pending.
-There is no synthesis or hardware-validation result yet.
+The HDMI-only Zybo Z7-10 XDC is integrated, and Vivado 2026.1 synthesis
+completes successfully. AXI register/chart-memory integration remains
+pending; implementation timing and physical HDMI output have not been
+validated.
 
 ## Manual hardware work
 
-Board-file selection, PS7 configuration, exact pin constraints, HDMI bring-up, codec/I2S validation, synthesis/implementation timing closure, and physical controller/audio testing require Vivado/Vitis and the target board. See [docs/task-list.md](docs/task-list.md) for the separation between automatable work and manual hardware actions.
+Board revision confirmation, HDMI bring-up, codec/I2S validation,
+synthesis/implementation timing closure, and physical controller/audio
+testing require Vivado/Vitis and the target board. See
+[docs/task-list.md](docs/task-list.md) for the separation between automatable
+work and manual hardware actions.

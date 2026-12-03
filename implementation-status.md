@@ -36,15 +36,35 @@ physical-board validation pending.
 - The block design validates after integration and is saved in
   `system_design.bd`.
 
-Exit criteria remain hardware-dependent: run both testbenches, synthesis,
-implementation, and confirm 720p timing/HDMI output on the target monitor.
+Remaining hardware-dependent criteria are implementation timing closure and
+confirming 720p HDMI output on the target monitor.
 
 ## Milestone 3 — XDC constraints and HDMI integration
 
-Status: pending.
+Status: HDMI constraints integrated and synthesis validated; physical-board
+validation pending.
+
+- Added the HDMI TX pin map and `TMDS_33` I/O standard from Digilent's
+  official Zybo-Z7 Master XDC for the compatible Zybo Z7-10.
+- `vivado/03_integrate_hdmi_constraints.tcl` adds the XDC to the active
+  project, generates the BD wrapper, synthesizes the design, and asserts all
+  eight HDMI top-level port assignments.
+- The latest Vivado 2026.1 synthesis completed with zero errors and zero
+  critical warnings. It reported 26 warnings, including an unresolved
+  block-design physical-port mapping and unconnected optional/unused ports.
+- Confirm the physical board revision and verify HDMI output on a monitor
+  before claiming board-level functionality.
 
 ## Milestone 4 — Simulation, Vivado validation, and synthesis
 
-Status: pending.
+Status: automated validation complete; implementation and board validation
+pending.
 
-No bitstream has been generated, and no physical-board functionality is claimed.
+- Both standalone XSim testbenches pass: video timing counters/sync/blanking/
+  reset, and test-pattern color bars/blanking/timing pass-through.
+- Fixed the simulation runners by removing a redundant `run all` that
+  otherwise kept Vivado open after each testbench had stopped.
+- Re-ran the Vivado integration script: block design validation, HDMI pin and
+  `TMDS_33` assertions, and synthesis completed successfully.
+- No implementation, timing-closure, bitstream, or physical-board test has
+  been completed. The current video source is a test pattern, not gameplay.

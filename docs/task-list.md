@@ -74,7 +74,8 @@ This list separates work that can be generated and checked in the repository fro
 ### Manual/hardware work
 
 - Select and configure the video timing generator, AXI4-Stream to Video Out path if needed, and Digilent RGB2DVI IP.
-- Import and validate the official HDMI pin constraints.
+- Confirm the physical Zybo Z7-10 revision and validate HDMI output against
+  the official board schematic.
 - Test the selected monitor and inspect synthesis/implementation timing.
 
 ## P3 - Audio and final hardware validation

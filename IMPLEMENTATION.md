@@ -24,9 +24,9 @@ This commit creates the first source scaffold for the architecture described in 
 - The renderer assumes the caller supplies pixel coordinates and active-video timing. Instantiate VTC/AXI4-Stream to Video Out/RGB2DVI in Vivado.
 - HDMI audio is not implemented here. RGB2DVI is video-only; audio requires a verified HDMI TX subsystem or a separate custom data-island/TMDS implementation.
 - `software/src/main.c` will not build until Vivado generates `XPAR_BEAT_SYNC_REGS_0_S00_AXI_BASEADDR` and the Vitis BSP provides FatFs/Xilinx headers.
-- No XDC was created because Zybo Z7-10 pin mappings must come from the exact Digilent board files and revision.
+- Milestone 3 adds HDMI-only constraints sourced from Digilent's Zybo-Z7 Master XDC. Full-board constraints and physical board validation remain pending.
 
-The scaffold is not a completed or hardware-validated game. There are no committed VHDL testbenches, no implemented AXI register/chart-memory path, and no evidence of synthesis or hardware execution yet. See [`docs/task-list.md`](docs/task-list.md) for the next reviewable work.
+The scaffold is not a completed or hardware-validated game. Video timing and test-pattern testbenches pass, and Vivado 2026.1 synthesis has completed, but there is no implemented AXI register/chart-memory path, bitstream, or evidence of hardware execution yet. See [`docs/task-list.md`](docs/task-list.md) for the next reviewable work.
 
 ## First Vivado actions
 
