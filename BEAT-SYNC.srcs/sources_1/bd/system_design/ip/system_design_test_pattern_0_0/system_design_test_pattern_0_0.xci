@@ -53,15 +53,8 @@
         "hsync_o": [ { "direction": "out" } ],
         "vsync_o": [ { "direction": "out" } ],
         "active_video_o": [ { "direction": "out" } ]
-      },
-      "interfaces": {
-        "RGB": {
-          "vlnv": "xilinx.com:interface:vid_io:1.0",
-          "abstraction_type": "xilinx.com:interface:vid_io_rtl:1.0",
-          "mode": "slave"
-        }
       }
     }
   },
-  "checksum": "6ba52f48"
+  "checksum": "97af169c"
 }

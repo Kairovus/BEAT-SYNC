@@ -5,14 +5,48 @@
    "ExpandedHierarchyInLayout":"",
    "guistr":"# # String gsaved with Nlview 7.8.0 2024-04-26 e1825d835c VDI=44 GEI=38 GUI=JA:24.0
 #  -string -flagsOSRD
-preplace port DDR -pg 1 -lvl 3 -x 580 -y -150 -defaultsOSRD
-preplace port FIXED_IO -pg 1 -lvl 3 -x 580 -y -120 -defaultsOSRD
-preplace inst processing_system7_0 -pg 1 -lvl 2 -x 370 -y -90 -defaultsOSRD
-preplace inst clk_wiz_0 -pg 1 -lvl 1 -x 90 -y -220 -defaultsOSRD
-preplace netloc processing_system7_0_DDR 1 2 1 560J -150n
-preplace netloc processing_system7_0_FIXED_IO 1 2 1 NJ -120
-levelinfo -pg 1 0 90 370 580
-pagesize -pg 1 -db -bbox -sgen 0 -290 690 200
+preplace port DDR -pg 1 -lvl 8 -x 2240 -y -150 -defaultsOSRD
+preplace port FIXED_IO -pg 1 -lvl 8 -x 2240 -y -120 -defaultsOSRD
+preplace port hdmi_tx -pg 1 -lvl 8 -x 2240 -y -300 -defaultsOSRD
+preplace inst processing_system7_0 -pg 1 -lvl 2 -x 410 -y -90 -defaultsOSRD
+preplace inst clk_wiz_0 -pg 1 -lvl 1 -x 120 -y -220 -defaultsOSRD
+preplace inst rst_axi -pg 1 -lvl 4 -x 1130 -y -240 -defaultsOSRD
+preplace inst rst_pixel -pg 1 -lvl 4 -x 1130 -y -10 -defaultsOSRD
+preplace inst reset_polarity -pg 1 -lvl 3 -x 760 -y -40 -defaultsOSRD
+preplace inst v_tc_0 -pg 1 -lvl 6 -x 1800 -y 70 -defaultsOSRD
+preplace inst rgb2dvi_0 -pg 1 -lvl 7 -x 2090 -y -300 -defaultsOSRD
+preplace inst axi_smc_0 -pg 1 -lvl 5 -x 1500 -y -20 -defaultsOSRD
+preplace inst tie_high -pg 1 -lvl 1 -x 120 -y -90 -defaultsOSRD
+preplace inst tie_low -pg 1 -lvl 3 -x 760 -y 60 -defaultsOSRD
+preplace inst video_timing_0 -pg 1 -lvl 5 -x 1500 -y -290 -defaultsOSRD
+preplace inst test_pattern_0 -pg 1 -lvl 6 -x 1800 -y -310 -defaultsOSRD
+preplace netloc clk_wiz_0_clk_out1 1 1 6 NJ -230 NJ -230 950 -110 1310 -150 1650 -210 1960J
+preplace netloc clk_wiz_0_locked 1 1 3 NJ -210 NJ -210 910
+preplace netloc processing_system7_0_FCLK_CLK0 1 0 6 20 -30 220 20 610 -100 920 90 1360 60 NJ
+preplace netloc processing_system7_0_FCLK_RESET0_N 1 2 1 NJ -40
+preplace netloc reset_polarity_Res 1 3 1 960 -260n
+preplace netloc rst_axi_interconnect_aresetn 1 4 1 1340 -220n
+preplace netloc rst_axi_peripheral_aresetn 1 4 2 1330 -130 1640J
+preplace netloc rst_axi_peripheral_reset 1 0 5 10 -150 220J -200 NJ -200 930J -130 1300
+preplace netloc rst_pixel_peripheral_aresetn 1 4 2 1300 140 NJ
+preplace netloc rst_pixel_peripheral_reset 1 4 3 1320 -160 NJ -160 1950
+preplace netloc test_pattern_0_active_video_o 1 6 1 N -280
+preplace netloc test_pattern_0_hsync_o 1 6 1 N -320
+preplace netloc test_pattern_0_rgb_o 1 6 1 N -340
+preplace netloc test_pattern_0_vsync_o 1 6 1 N -300
+preplace netloc tie_low_dout 1 3 3 940 100 NJ 100 NJ
+preplace netloc video_timing_0_active_o 1 5 1 1650 -270n
+preplace netloc video_timing_0_hsync_o 1 5 1 1650 -320n
+preplace netloc video_timing_0_pixel_x_o 1 5 1 1650 -360n
+preplace netloc video_timing_0_pixel_y_o 1 5 1 1650 -340n
+preplace netloc video_timing_0_vsync_o 1 5 1 1650 -290n
+preplace netloc axi_smc_0_M00_AXI 1 5 1 N -20
+preplace netloc processing_system7_0_DDR 1 2 6 NJ -140 NJ -140 NJ -140 NJ -140 NJ -140 2220
+preplace netloc processing_system7_0_FIXED_IO 1 2 6 NJ -120 NJ -120 NJ -120 NJ -120 NJ -120 N
+preplace netloc processing_system7_0_M_AXI_GP0 1 2 3 600J 120 NJ 120 1350
+preplace netloc rgb2dvi_0_TMDS 1 7 1 N -300
+levelinfo -pg 1 -10 120 410 760 1130 1500 1800 2090 2240
+pagesize -pg 1 -db -bbox -sgen -10 -420 2350 220
 "
 }
-
+0

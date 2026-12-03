@@ -26,7 +26,7 @@ This commit creates the first source scaffold for the architecture described in 
 - `software/src/main.c` will not build until Vivado generates `XPAR_BEAT_SYNC_REGS_0_S00_AXI_BASEADDR` and the Vitis BSP provides FatFs/Xilinx headers.
 - Milestone 3 adds HDMI-only constraints sourced from Digilent's Zybo-Z7 Master XDC. Full-board constraints and physical board validation remain pending.
 
-The scaffold is not a completed or hardware-validated game. Video timing and test-pattern testbenches pass, and Vivado 2026.1 synthesis has completed, but there is no implemented AXI register/chart-memory path, bitstream, or evidence of hardware execution yet. See [`docs/task-list.md`](docs/task-list.md) for the next reviewable work.
+The scaffold is not a completed or hardware-validated game. Video timing and test-pattern testbenches pass, and Vivado 2026.1 implementation generated a bitstream, but there is no implemented AXI register/chart-memory path or gameplay. The first HDMI test showed no signal after FPGA-only programming; the pixel clock depends on PS7 FCLK_CLK0, so initialize the PS7 before retesting. See [`implementation-status.md`](implementation-status.md) and [`docs/task-list.md`](docs/task-list.md) for status and next work.
 
 ## First Vivado actions
 

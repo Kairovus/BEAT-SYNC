@@ -52,19 +52,28 @@ validation pending.
 - The latest Vivado 2026.1 synthesis completed with zero errors and zero
   critical warnings. It reported 26 warnings, including an unresolved
   block-design physical-port mapping and unconnected optional/unused ports.
-- Confirm the physical board revision and verify HDMI output on a monitor
-  before claiming board-level functionality.
+- The first hardware test used the generated bitstream but showed "No Signal"
+  after programming the FPGA through Vivado Hardware Manager only. The video
+  clock depends on PS7 FCLK_CLK0; initialize the PS7 (`ps7_init` and
+  `ps7_post_config`) before treating this as an HDMI pin-map failure.
 
 ## Milestone 4 — Simulation, Vivado validation, and synthesis
 
-Status: automated validation complete; implementation and board validation
-pending.
+Status: simulation, routing, and bitstream generation complete; HDMI hardware
+validation failed pending PS7 initialization.
 
 - Both standalone XSim testbenches pass: video timing counters/sync/blanking/
   reset, and test-pattern color bars/blanking/timing pass-through.
 - Fixed the simulation runners by removing a redundant `run all` that
   otherwise kept Vivado open after each testbench had stopped.
-- Re-ran the Vivado integration script: block design validation, HDMI pin and
-  `TMDS_33` assertions, and synthesis completed successfully.
-- No implementation, timing-closure, bitstream, or physical-board test has
-  been completed. The current video source is a test pattern, not gameplay.
+- Vivado implementation routed successfully and generated
+  `BEAT-SYNC.runs/impl_1/system_design_wrapper.bit` on 2026-12-03. The routed
+  timing report shows 0 failing synchronous endpoints (WNS 4.969 ns); HDMI
+  output delays are not constrained, and the methodology report flags two
+  clock-definition issues that should be reviewed before signoff.
+- The XDC maps all eight HDMI pins to `TMDS_33`. The placed-I/O report
+  confirms the assignments in bank 35, whose VCCO is 3.3 V.
+- The first board test used Vivado Hardware Manager's FPGA-only programming
+  flow. Since the pixel clock is derived from PS7 FCLK_CLK0, run PS7
+  initialization before retesting the HDMI output.
+- The current video source is a test pattern, not gameplay.

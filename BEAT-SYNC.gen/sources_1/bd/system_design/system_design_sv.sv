@@ -102,7 +102,15 @@ module system_design_sv (
   (* X_INTERFACE_IGNORE = "true" *)
   output wire [2:0] hdmi_tx_data_p,
   (* X_INTERFACE_IGNORE = "true" *)
-  output wire [2:0] hdmi_tx_data_n
+  output wire [2:0] hdmi_tx_data_n,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire hdmi_clock_locked,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire [0:0] ps_reset_asserted,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire [0:0] clock_wizard_reset,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire [0:0] video_reset_asserted
 );
 
   system_design inst (
@@ -130,7 +138,11 @@ module system_design_sv (
     .hdmi_tx_clk_p(hdmi_tx_clk_p),
     .hdmi_tx_clk_n(hdmi_tx_clk_n),
     .hdmi_tx_data_p(hdmi_tx_data_p),
-    .hdmi_tx_data_n(hdmi_tx_data_n)
+    .hdmi_tx_data_n(hdmi_tx_data_n),
+    .hdmi_clock_locked(hdmi_clock_locked),
+    .ps_reset_asserted(ps_reset_asserted),
+    .clock_wizard_reset(clock_wizard_reset),
+    .video_reset_asserted(video_reset_asserted)
   );
 
 endmodule

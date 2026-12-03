@@ -2,10 +2,10 @@
 -- Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 -- --------------------------------------------------------------------------------
 -- Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
--- Date        : Wed Dec  2 08:56:15 2026
+-- Date        : Wed Dec  2 08:56:11 2026
 -- Host        : LAPTOP-Bahari running 64-bit major release  (build 9200)
--- Command     : write_vhdl -force -mode synth_stub
---               d:/Sekola/UIsemester3/PSD/BEAT-SYNC/BEAT-SYNC.gen/sources_1/bd/system_design/ip/system_design_axi_smc_0_0/system_design_axi_smc_0_0_stub.vhdl
+-- Command     : write_vhdl -force -mode synth_stub -rename_top system_design_axi_smc_0_0 -prefix
+--               system_design_axi_smc_0_0_ system_design_axi_smc_0_0_stub.vhdl
 -- Design      : system_design_axi_smc_0_0
 -- Purpose     : Stub declaration of top-level module interface
 -- Device      : xc7z010clg400-1

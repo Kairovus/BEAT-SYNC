@@ -77,7 +77,11 @@ COMPONENT system_design
     hdmi_tx_clk_p : OUT STD_LOGIC;
     hdmi_tx_clk_n : OUT STD_LOGIC;
     hdmi_tx_data_p : OUT STD_LOGIC_VECTOR(2 DOWNTO 0);
-    hdmi_tx_data_n : OUT STD_LOGIC_VECTOR(2 DOWNTO 0)
+    hdmi_tx_data_n : OUT STD_LOGIC_VECTOR(2 DOWNTO 0);
+    hdmi_clock_locked : OUT STD_LOGIC;
+    ps_reset_asserted : OUT STD_LOGIC_VECTOR(0 DOWNTO 0);
+    clock_wizard_reset : OUT STD_LOGIC_VECTOR(0 DOWNTO 0);
+    video_reset_asserted : OUT STD_LOGIC_VECTOR(0 DOWNTO 0)
   );
 END COMPONENT;
 -- COMP_TAG_END ------  End cut for COMPONENT Declaration  ------
@@ -112,7 +116,11 @@ your_instance_name : system_design
     hdmi_tx_clk_p => hdmi_tx_clk_p,
     hdmi_tx_clk_n => hdmi_tx_clk_n,
     hdmi_tx_data_p => hdmi_tx_data_p,
-    hdmi_tx_data_n => hdmi_tx_data_n
+    hdmi_tx_data_n => hdmi_tx_data_n,
+    hdmi_clock_locked => hdmi_clock_locked,
+    ps_reset_asserted => ps_reset_asserted,
+    clock_wizard_reset => clock_wizard_reset,
+    video_reset_asserted => video_reset_asserted
   );
 -- INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 

@@ -1,7 +1,7 @@
 {
   "design": {
     "design_info": {
-      "boundary_crc": "0x6C5BC8F79C9ABED4",
+      "boundary_crc": "0xA9F42D8EA0FCD4B",
       "device": "xc7z010clg400-1",
       "gen_directory": "../../../../BEAT-SYNC.gen/sources_1/bd/system_design",
       "name": "system_design",
@@ -235,6 +235,52 @@
             "direction": "O",
             "left": "2",
             "right": "0"
+          }
+        }
+      }
+    },
+    "ports": {
+      "hdmi_clock_locked": {
+        "direction": "O"
+      },
+      "ps_reset_asserted": {
+        "direction": "O",
+        "left": "0",
+        "right": "0",
+        "parameters": {
+          "POLARITY": {
+            "value": "ACTIVE_HIGH",
+            "value_src": "ip_prop"
+          },
+          "PortType": {
+            "value": "rst",
+            "value_src": "ip_prop"
+          },
+          "PortType.PROP_SRC": {
+            "value": "false",
+            "value_src": "ip_prop"
+          }
+        }
+      },
+      "clock_wizard_reset": {
+        "direction": "O",
+        "left": "0",
+        "right": "0",
+        "parameters": {
+          "POLARITY": {
+            "value": "ACTIVE_HIGH",
+            "value_src": "const_prop"
+          }
+        }
+      },
+      "video_reset_asserted": {
+        "direction": "O",
+        "left": "0",
+        "right": "0",
+        "parameters": {
+          "POLARITY": {
+            "value": "ACTIVE_HIGH",
+            "value_src": "const_prop"
           }
         }
       }
@@ -1658,13 +1704,6 @@
           "ref_name": "test_pattern",
           "boundary_crc": "0x0"
         },
-        "interface_ports": {
-          "RGB": {
-            "mode": "Slave",
-            "vlnv_bus_definition": "xilinx.com:interface:vid_io:1.0",
-            "vlnv": "xilinx.com:interface:vid_io_rtl:1.0"
-          }
-        },
         "ports": {
           "pixel_x_i": {
             "direction": "I",
@@ -1747,7 +1786,8 @@
       "clk_wiz_0_locked": {
         "ports": [
           "clk_wiz_0/locked",
-          "rst_pixel/dcm_locked"
+          "rst_pixel/dcm_locked",
+          "hdmi_clock_locked"
         ]
       },
       "processing_system7_0_FCLK_CLK0": {
@@ -1770,7 +1810,8 @@
         "ports": [
           "reset_polarity/Res",
           "rst_axi/ext_reset_in",
-          "rst_pixel/ext_reset_in"
+          "rst_pixel/ext_reset_in",
+          "ps_reset_asserted"
         ]
       },
       "rst_axi_interconnect_aresetn": {
@@ -1788,7 +1829,8 @@
       "rst_axi_peripheral_reset": {
         "ports": [
           "rst_axi/peripheral_reset",
-          "clk_wiz_0/reset"
+          "clk_wiz_0/reset",
+          "clock_wizard_reset"
         ]
       },
       "rst_pixel_peripheral_aresetn": {
@@ -1801,7 +1843,8 @@
         "ports": [
           "rst_pixel/peripheral_reset",
           "rgb2dvi_0/aRst",
-          "video_timing_0/rst_i"
+          "video_timing_0/rst_i",
+          "video_reset_asserted"
         ]
       },
       "test_pattern_0_active_video_o": {
