@@ -82,7 +82,7 @@ system_design your_instance_name (
   .hdmi_clock_locked(hdmi_clock_locked), // output wire hdmi_clock_locked
   .ps_reset_asserted(ps_reset_asserted), // output wire [0:0] ps_reset_asserted
   .clock_wizard_reset(clock_wizard_reset), // output wire [0:0] clock_wizard_reset
-  .video_reset_asserted(video_reset_asserted) // output wire [0:0] video_reset_asserted
+  .fclk_clock_alive(fclk_clock_alive) // output wire fclk_clock_alive
 );
 // INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 

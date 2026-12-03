@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
-<EDKSYSTEM EDWVERSION="1.2" TIMESTAMP="Thu Dec  3 11:53:53 2026" VIVADOVERSION="2026.1">
+<EDKSYSTEM EDWVERSION="1.2" TIMESTAMP="Thu Dec  3 12:26:14 2026" VIVADOVERSION="2026.1">
 
   <SYSTEMINFO ARCH="zynq" BOARD="digilentinc.com:zybo-z7-10:part0:1.2" DEVICE="7z010" NAME="system_design" PACKAGE="clg400" SPEEDGRADE="-1"/>
 
@@ -114,6 +114,11 @@
         <CONNECTION INSTANCE="rst_axi" PORT="peripheral_reset"/>
       </CONNECTIONS>
     </PORT>
+    <PORT DIR="O" NAME="fclk_clock_alive" SIGIS="undef" SIGNAME="fclk_heartbeat_0_led_o">
+      <CONNECTIONS>
+        <CONNECTION INSTANCE="fclk_heartbeat_0" PORT="led_o"/>
+      </CONNECTIONS>
+    </PORT>
     <PORT DIR="O" NAME="hdmi_clock_locked" SIGIS="undef" SIGNAME="clk_wiz_0_locked">
       <CONNECTIONS>
         <CONNECTION INSTANCE="clk_wiz_0" PORT="locked"/>
@@ -142,11 +147,6 @@
     <PORT DIR="O" LEFT="0" NAME="ps_reset_asserted" POLARITY="ACTIVE_HIGH" RIGHT="0" SIGIS="undef" SIGNAME="reset_polarity_Res">
       <CONNECTIONS>
         <CONNECTION INSTANCE="reset_polarity" PORT="Res"/>
-      </CONNECTIONS>
-    </PORT>
-    <PORT DIR="O" LEFT="0" NAME="video_reset_asserted" POLARITY="ACTIVE_HIGH" RIGHT="0" SIGIS="undef" SIGNAME="rst_pixel_peripheral_reset">
-      <CONNECTIONS>
-        <CONNECTION INSTANCE="rst_pixel" PORT="peripheral_reset"/>
       </CONNECTIONS>
     </PORT>
   </EXTERNALPORTS>
@@ -1246,6 +1246,28 @@
       </PORTS>
       <BUSINTERFACES/>
     </MODULE>
+    <MODULE COREREVISION="1" FULLNAME="/fclk_heartbeat_0" HWVERSION="1.0" INSTANCE="fclk_heartbeat_0" IPTYPE="PERIPHERAL" IS_ENABLE="1" MODCLASS="PERIPHERAL" MODTYPE="fclk_heartbeat" VLNV="xilinx.com:module_ref:fclk_heartbeat:1.0">
+      <DOCUMENTS>
+        <DOCUMENT SOURCE="https://support.amd.com/documentation/ipcores/fclk_heartbeat/1_0"/>
+      </DOCUMENTS>
+      <PARAMETERS>
+        <PARAMETER NAME="Component_Name" VALUE="system_design_fclk_heartbeat_0_0"/>
+        <PARAMETER NAME="EDK_IPTYPE" VALUE="PERIPHERAL"/>
+      </PARAMETERS>
+      <PORTS>
+        <PORT DIR="I" NAME="clk_i" SIGIS="undef" SIGNAME="processing_system7_0_FCLK_CLK0">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="processing_system7_0" PORT="FCLK_CLK0"/>
+          </CONNECTIONS>
+        </PORT>
+        <PORT DIR="O" NAME="led_o" SIGIS="undef" SIGNAME="fclk_heartbeat_0_led_o">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="External_Ports" PORT="fclk_clock_alive"/>
+          </CONNECTIONS>
+        </PORT>
+      </PORTS>
+      <BUSINTERFACES/>
+    </MODULE>
     <MODULE CONFIGURABLE="TRUE" COREREVISION="9" FULLNAME="/processing_system7_0" HWVERSION="5.5" INSTANCE="processing_system7_0" IPTYPE="PERIPHERAL" IS_ENABLE="1" IS_PL="FALSE" MODTYPE="processing_system7" VLNV="xilinx.com:ip:processing_system7:5.5">
       <DOCUMENTS>
         <DOCUMENT SOURCE="https://support.amd.com/documentation/ipcores/processing_system7/5_5"/>
@@ -2280,6 +2302,7 @@
             <CONNECTION INSTANCE="rst_axi" PORT="slowest_sync_clk"/>
             <CONNECTION INSTANCE="axi_smc_0" PORT="aclk"/>
             <CONNECTION INSTANCE="v_tc_0" PORT="s_axi_aclk"/>
+            <CONNECTION INSTANCE="fclk_heartbeat_0" PORT="clk_i"/>
           </CONNECTIONS>
         </PORT>
         <PORT DIR="O" NAME="FCLK_RESET0_N" POLARITY="ACTIVE_LOW" SIGIS="rst" SIGNAME="processing_system7_0_FCLK_RESET0_N">
@@ -2774,9 +2797,9 @@
         <PARAMETER NAME="EDK_IPTYPE" VALUE="PERIPHERAL"/>
       </PARAMETERS>
       <PORTS>
-        <PORT DIR="I" NAME="aux_reset_in" POLARITY="ACTIVE_LOW" SIGIS="rst" SIGNAME="tie_low_dout">
+        <PORT DIR="I" NAME="aux_reset_in" POLARITY="ACTIVE_LOW" SIGIS="rst" SIGNAME="tie_high_dout">
           <CONNECTIONS>
-            <CONNECTION INSTANCE="tie_low" PORT="dout"/>
+            <CONNECTION INSTANCE="tie_high" PORT="dout"/>
           </CONNECTIONS>
         </PORT>
         <PORT DIR="O" LEFT="0" NAME="bus_struct_reset" POLARITY="ACTIVE_HIGH" RIGHT="0" SIGIS="rst"/>
@@ -2836,9 +2859,9 @@
         <PARAMETER NAME="EDK_IPTYPE" VALUE="PERIPHERAL"/>
       </PARAMETERS>
       <PORTS>
-        <PORT DIR="I" NAME="aux_reset_in" POLARITY="ACTIVE_LOW" SIGIS="rst" SIGNAME="tie_low_dout">
+        <PORT DIR="I" NAME="aux_reset_in" POLARITY="ACTIVE_LOW" SIGIS="rst" SIGNAME="tie_high_dout">
           <CONNECTIONS>
-            <CONNECTION INSTANCE="tie_low" PORT="dout"/>
+            <CONNECTION INSTANCE="tie_high" PORT="dout"/>
           </CONNECTIONS>
         </PORT>
         <PORT DIR="O" LEFT="0" NAME="bus_struct_reset" POLARITY="ACTIVE_HIGH" RIGHT="0" SIGIS="rst"/>
@@ -2868,7 +2891,6 @@
           <CONNECTIONS>
             <CONNECTION INSTANCE="rgb2dvi_0" PORT="aRst"/>
             <CONNECTION INSTANCE="video_timing_0" PORT="rst_i"/>
-            <CONNECTION INSTANCE="External_Ports" PORT="video_reset_asserted"/>
           </CONNECTIONS>
         </PORT>
         <PORT CLKFREQUENCY="74250000" DIR="I" NAME="slowest_sync_clk" SIGIS="clk" SIGNAME="clk_wiz_0_clk_out1">
@@ -2950,7 +2972,12 @@
         <PARAMETER NAME="EDK_IPTYPE" VALUE="PERIPHERAL"/>
       </PARAMETERS>
       <PORTS>
-        <PORT DIR="O" LEFT="0" NAME="dout" RIGHT="0" SIGIS="undef"/>
+        <PORT DIR="O" LEFT="0" NAME="dout" RIGHT="0" SIGIS="undef" SIGNAME="tie_high_dout">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="rst_axi" PORT="aux_reset_in"/>
+            <CONNECTION INSTANCE="rst_pixel" PORT="aux_reset_in"/>
+          </CONNECTIONS>
+        </PORT>
       </PORTS>
       <BUSINTERFACES/>
     </MODULE>
@@ -2967,8 +2994,6 @@
       <PORTS>
         <PORT DIR="O" LEFT="0" NAME="dout" RIGHT="0" SIGIS="undef" SIGNAME="tie_low_dout">
           <CONNECTIONS>
-            <CONNECTION INSTANCE="rst_axi" PORT="aux_reset_in"/>
-            <CONNECTION INSTANCE="rst_pixel" PORT="aux_reset_in"/>
             <CONNECTION INSTANCE="rst_axi" PORT="mb_debug_sys_rst"/>
             <CONNECTION INSTANCE="rst_pixel" PORT="mb_debug_sys_rst"/>
             <CONNECTION INSTANCE="v_tc_0" PORT="det_clken"/>

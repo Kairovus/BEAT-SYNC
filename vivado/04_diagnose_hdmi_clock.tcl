@@ -13,13 +13,46 @@ foreach required_path [list $project_file $bd_file $xdc_file $debug_xdc_file $bo
 
 set_param board.repoPaths [list $board_repo]
 open_project $project_file
+source [file join $repo_root vivado add_rtl_sources.tcl]
 open_bd_design $bd_file
+
+foreach pin_name {rst_axi/aux_reset_in rst_pixel/aux_reset_in} {
+    set aux_reset_pin [get_bd_pins -quiet $pin_name]
+    set aux_reset_net [get_bd_nets -quiet -of_objects $aux_reset_pin]
+    if {[llength $aux_reset_pin] != 1 || [llength $aux_reset_net] != 1} {
+        error "Could not resolve the active-low auxiliary reset connection for $pin_name."
+    }
+    disconnect_bd_net $aux_reset_net $aux_reset_pin
+}
+connect_bd_net [get_bd_pins tie_high/dout] [get_bd_pins rst_axi/aux_reset_in] [get_bd_pins rst_pixel/aux_reset_in]
+
+set video_reset_port [get_bd_ports -quiet video_reset_asserted]
+if {[llength $video_reset_port]} {
+    delete_bd_objs $video_reset_port
+}
+
+set heartbeat_cell [get_bd_cells -quiet fclk_heartbeat_0]
+if {![llength $heartbeat_cell]} {
+    set heartbeat_cell [create_bd_cell -type module -reference fclk_heartbeat fclk_heartbeat_0]
+}
+set heartbeat_clk [get_bd_pins -quiet fclk_heartbeat_0/clk_i]
+set heartbeat_led [get_bd_pins -quiet fclk_heartbeat_0/led_o]
+if {[llength $heartbeat_clk] != 1 || [llength $heartbeat_led] != 1} {
+    error "Could not resolve the FCLK heartbeat pins."
+}
+if {![llength [get_bd_nets -quiet -of_objects $heartbeat_clk]]} {
+    connect_bd_net [get_bd_pins processing_system7_0/FCLK_CLK0] $heartbeat_clk
+}
+set heartbeat_port [get_bd_ports -quiet fclk_clock_alive]
+if {![llength $heartbeat_port]} {
+    set heartbeat_port [create_bd_port -dir O fclk_clock_alive]
+    connect_bd_net $heartbeat_led $heartbeat_port
+}
 
 foreach {port_name pin_name} {
     hdmi_clock_locked clk_wiz_0/locked
     ps_reset_asserted reset_polarity/Res
     clock_wizard_reset rst_axi/peripheral_reset
-    video_reset_asserted rst_pixel/peripheral_reset
 } {
     set source_pin [get_bd_pins -quiet $pin_name]
     if {[llength $source_pin] != 1} {

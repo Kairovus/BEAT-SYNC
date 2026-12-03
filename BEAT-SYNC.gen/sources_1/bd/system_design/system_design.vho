@@ -81,7 +81,7 @@ COMPONENT system_design
     hdmi_clock_locked : OUT STD_LOGIC;
     ps_reset_asserted : OUT STD_LOGIC_VECTOR(0 DOWNTO 0);
     clock_wizard_reset : OUT STD_LOGIC_VECTOR(0 DOWNTO 0);
-    video_reset_asserted : OUT STD_LOGIC_VECTOR(0 DOWNTO 0)
+    fclk_clock_alive : OUT STD_LOGIC
   );
 END COMPONENT;
 -- COMP_TAG_END ------  End cut for COMPONENT Declaration  ------
@@ -120,7 +120,7 @@ your_instance_name : system_design
     hdmi_clock_locked => hdmi_clock_locked,
     ps_reset_asserted => ps_reset_asserted,
     clock_wizard_reset => clock_wizard_reset,
-    video_reset_asserted => video_reset_asserted
+    fclk_clock_alive => fclk_clock_alive
   );
 -- INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 

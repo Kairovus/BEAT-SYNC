@@ -110,7 +110,7 @@ module system_design_sv (
   (* X_INTERFACE_IGNORE = "true" *)
   output wire [0:0] clock_wizard_reset,
   (* X_INTERFACE_IGNORE = "true" *)
-  output wire [0:0] video_reset_asserted
+  output wire fclk_clock_alive
 );
 
   system_design inst (
@@ -142,7 +142,7 @@ module system_design_sv (
     .hdmi_clock_locked(hdmi_clock_locked),
     .ps_reset_asserted(ps_reset_asserted),
     .clock_wizard_reset(clock_wizard_reset),
-    .video_reset_asserted(video_reset_asserted)
+    .fclk_clock_alive(fclk_clock_alive)
   );
 
 endmodule

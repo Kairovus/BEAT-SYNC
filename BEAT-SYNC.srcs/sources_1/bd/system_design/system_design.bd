@@ -1,7 +1,7 @@
 {
   "design": {
     "design_info": {
-      "boundary_crc": "0xA9F42D8EA0FCD4B",
+      "boundary_crc": "0xD51FBBC0B5135150",
       "device": "xc7z010clg400-1",
       "gen_directory": "../../../../BEAT-SYNC.gen/sources_1/bd/system_design",
       "name": "system_design",
@@ -22,7 +22,8 @@
       "tie_high": "",
       "tie_low": "",
       "video_timing_0": "",
-      "test_pattern_0": ""
+      "test_pattern_0": "",
+      "fclk_heartbeat_0": ""
     },
     "interface_ports": {
       "DDR": {
@@ -273,16 +274,8 @@
           }
         }
       },
-      "video_reset_asserted": {
-        "direction": "O",
-        "left": "0",
-        "right": "0",
-        "parameters": {
-          "POLARITY": {
-            "value": "ACTIVE_HIGH",
-            "value_src": "const_prop"
-          }
-        }
+      "fclk_clock_alive": {
+        "direction": "O"
       }
     },
     "components": {
@@ -1739,6 +1732,41 @@
             "direction": "O"
           }
         }
+      },
+      "fclk_heartbeat_0": {
+        "vlnv": "xilinx.com:module_ref:fclk_heartbeat:1.0",
+        "ip_revision": "1",
+        "xci_name": "system_design_fclk_heartbeat_0_0",
+        "xci_path": "ip\\system_design_fclk_heartbeat_0_0\\system_design_fclk_heartbeat_0_0.xci",
+        "inst_hier_path": "fclk_heartbeat_0",
+        "has_run_ip_tcl": "true",
+        "reference_info": {
+          "ref_type": "hdl",
+          "ref_name": "fclk_heartbeat",
+          "boundary_crc": "0x0"
+        },
+        "ports": {
+          "clk_i": {
+            "direction": "I",
+            "parameters": {
+              "FREQ_HZ": {
+                "value": "5e+07",
+                "value_src": "user_prop"
+              },
+              "PHASE": {
+                "value": "0.0",
+                "value_src": "default_prop"
+              },
+              "CLK_DOMAIN": {
+                "value": "system_design_processing_system7_0_0_FCLK_CLK0",
+                "value_src": "default_prop"
+              }
+            }
+          },
+          "led_o": {
+            "direction": "O"
+          }
+        }
       }
     },
     "interface_nets": {
@@ -1790,6 +1818,12 @@
           "hdmi_clock_locked"
         ]
       },
+      "fclk_heartbeat_0_led_o": {
+        "ports": [
+          "fclk_heartbeat_0/led_o",
+          "fclk_clock_alive"
+        ]
+      },
       "processing_system7_0_FCLK_CLK0": {
         "ports": [
           "processing_system7_0/FCLK_CLK0",
@@ -1797,7 +1831,8 @@
           "processing_system7_0/M_AXI_GP0_ACLK",
           "rst_axi/slowest_sync_clk",
           "axi_smc_0/aclk",
-          "v_tc_0/s_axi_aclk"
+          "v_tc_0/s_axi_aclk",
+          "fclk_heartbeat_0/clk_i"
         ]
       },
       "processing_system7_0_FCLK_RESET0_N": {
@@ -1843,8 +1878,7 @@
         "ports": [
           "rst_pixel/peripheral_reset",
           "rgb2dvi_0/aRst",
-          "video_timing_0/rst_i",
-          "video_reset_asserted"
+          "video_timing_0/rst_i"
         ]
       },
       "test_pattern_0_active_video_o": {
@@ -1871,11 +1905,16 @@
           "rgb2dvi_0/vid_pVSync"
         ]
       },
+      "tie_high_dout": {
+        "ports": [
+          "tie_high/dout",
+          "rst_axi/aux_reset_in",
+          "rst_pixel/aux_reset_in"
+        ]
+      },
       "tie_low_dout": {
         "ports": [
           "tie_low/dout",
-          "rst_axi/aux_reset_in",
-          "rst_pixel/aux_reset_in",
           "rst_axi/mb_debug_sys_rst",
           "rst_pixel/mb_debug_sys_rst",
           "v_tc_0/det_clken"

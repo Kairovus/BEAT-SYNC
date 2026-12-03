@@ -2,7 +2,7 @@
 //Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 //--------------------------------------------------------------------------------
 //Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
-//Date        : Thu Dec  3 11:53:51 2026
+//Date        : Thu Dec  3 12:26:12 2026
 //Host        : LAPTOP-Bahari running 64-bit major release  (build 9200)
 //Command     : generate_target system_design.bd
 //Design      : system_design
@@ -34,13 +34,13 @@ module system_design
     FIXED_IO_ps_porb,
     FIXED_IO_ps_srstb,
     clock_wizard_reset,
+    fclk_clock_alive,
     hdmi_clock_locked,
     hdmi_tx_clk_n,
     hdmi_tx_clk_p,
     hdmi_tx_data_n,
     hdmi_tx_data_p,
-    ps_reset_asserted,
-    video_reset_asserted);
+    ps_reset_asserted);
   (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR ADDR" *) (* X_INTERFACE_MODE = "Master" *) (* X_INTERFACE_PARAMETER = "XIL_INTERFACENAME DDR, AXI_ARBITRATION_SCHEME TDM, BURST_LENGTH 8, CAN_DEBUG false, CAS_LATENCY 11, CAS_WRITE_LATENCY 11, CS_ENABLED true, DATA_MASK_ENABLED true, DATA_WIDTH 8, MEMORY_TYPE COMPONENTS, MEM_ADDR_MAP ROW_COLUMN_BANK, SLOT Single, TIMEPERIOD_PS 1250" *) inout [14:0]DDR_addr;
   (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR BA" *) inout [2:0]DDR_ba;
   (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR CAS_N" *) inout DDR_cas_n;
@@ -63,13 +63,13 @@ module system_design
   (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_PORB" *) inout FIXED_IO_ps_porb;
   (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_SRSTB" *) inout FIXED_IO_ps_srstb;
   output [0:0]clock_wizard_reset;
+  output fclk_clock_alive;
   output hdmi_clock_locked;
   (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx CLK_N" *) (* X_INTERFACE_MODE = "Master" *) output hdmi_tx_clk_n;
   (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx CLK_P" *) output hdmi_tx_clk_p;
   (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx DATA_N" *) output [2:0]hdmi_tx_data_n;
   (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx DATA_P" *) output [2:0]hdmi_tx_data_p;
   output [0:0]ps_reset_asserted;
-  output [0:0]video_reset_asserted;
 
   wire [14:0]DDR_addr;
   wire [2:0]DDR_ba;
@@ -111,6 +111,7 @@ module system_design
   wire axi_smc_0_M00_AXI_WVALID;
   wire clk_wiz_0_clk_out1;
   wire [0:0]clock_wizard_reset;
+  wire fclk_clock_alive;
   wire hdmi_clock_locked;
   wire hdmi_tx_clk_n;
   wire hdmi_tx_clk_p;
@@ -160,12 +161,13 @@ module system_design
   wire [0:0]rst_axi_interconnect_aresetn;
   wire [0:0]rst_axi_peripheral_aresetn;
   wire [0:0]rst_pixel_peripheral_aresetn;
+  wire [0:0]rst_pixel_peripheral_reset;
   wire test_pattern_0_active_video_o;
   wire test_pattern_0_hsync_o;
   wire [23:0]test_pattern_0_rgb_o;
   wire test_pattern_0_vsync_o;
+  wire [0:0]tie_high_dout;
   wire [0:0]tie_low_dout;
-  wire [0:0]video_reset_asserted;
   wire video_timing_0_active_o;
   wire video_timing_0_hsync_o;
   wire [11:0]video_timing_0_pixel_x_o;
@@ -235,6 +237,9 @@ module system_design
         .clk_out1(clk_wiz_0_clk_out1),
         .locked(hdmi_clock_locked),
         .reset(clock_wizard_reset));
+  system_design_fclk_heartbeat_0_0 fclk_heartbeat_0
+       (.clk_i(processing_system7_0_FCLK_CLK0),
+        .led_o(fclk_clock_alive));
   system_design_processing_system7_0_0 processing_system7_0
        (.DDR_Addr(DDR_addr),
         .DDR_BankAddr(DDR_ba),
@@ -308,13 +313,13 @@ module system_design
         .TMDS_Clk_p(hdmi_tx_clk_p),
         .TMDS_Data_n(hdmi_tx_data_n),
         .TMDS_Data_p(hdmi_tx_data_p),
-        .aRst(video_reset_asserted),
+        .aRst(rst_pixel_peripheral_reset),
         .vid_pData(test_pattern_0_rgb_o),
         .vid_pHSync(test_pattern_0_hsync_o),
         .vid_pVDE(test_pattern_0_active_video_o),
         .vid_pVSync(test_pattern_0_vsync_o));
   system_design_rst_axi_0 rst_axi
-       (.aux_reset_in(tie_low_dout),
+       (.aux_reset_in(tie_high_dout),
         .dcm_locked(1'b1),
         .ext_reset_in(ps_reset_asserted),
         .interconnect_aresetn(rst_axi_interconnect_aresetn),
@@ -323,12 +328,12 @@ module system_design
         .peripheral_reset(clock_wizard_reset),
         .slowest_sync_clk(processing_system7_0_FCLK_CLK0));
   system_design_rst_pixel_0 rst_pixel
-       (.aux_reset_in(tie_low_dout),
+       (.aux_reset_in(tie_high_dout),
         .dcm_locked(hdmi_clock_locked),
         .ext_reset_in(ps_reset_asserted),
         .mb_debug_sys_rst(tie_low_dout),
         .peripheral_aresetn(rst_pixel_peripheral_aresetn),
-        .peripheral_reset(video_reset_asserted),
+        .peripheral_reset(rst_pixel_peripheral_reset),
         .slowest_sync_clk(clk_wiz_0_clk_out1));
   system_design_test_pattern_0_0 test_pattern_0
        (.active_i(video_timing_0_active_o),
@@ -341,7 +346,7 @@ module system_design
         .vsync_i(video_timing_0_vsync_o),
         .vsync_o(test_pattern_0_vsync_o));
   system_design_tie_high_0 tie_high
-       ();
+       (.dout(tie_high_dout));
   system_design_tie_low_0 tie_low
        (.dout(tie_low_dout));
   system_design_v_tc_0_0 v_tc_0
@@ -381,6 +386,6 @@ module system_design
         .pixel_clk_i(clk_wiz_0_clk_out1),
         .pixel_x_o(video_timing_0_pixel_x_o),
         .pixel_y_o(video_timing_0_pixel_y_o),
-        .rst_i(video_reset_asserted),
+        .rst_i(rst_pixel_peripheral_reset),
         .vsync_o(video_timing_0_vsync_o));
 endmodule
