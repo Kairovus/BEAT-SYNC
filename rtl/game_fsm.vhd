@@ -1,15 +1,20 @@
 library ieee;
 use ieee.std_logic_1164.all;
+use work.beat_sync_pkg.all;
 
 entity game_fsm is
   port (
-    clk_i        : in  std_logic;
-    rst_i        : in  std_logic;
-    start_i      : in  std_logic;
-    pause_i      : in  std_logic;
-    resume_i     : in  std_logic;
-    song_done_i  : in  std_logic;
-    state_o      : out std_logic_vector(2 downto 0)
+    clk_i         : in  std_logic;
+    rst_i         : in  std_logic;
+    chart_ready_i : in  std_logic := '1';
+    load_begin_i  : in  std_logic := '0';
+    load_commit_i : in  std_logic := '0';
+    start_i       : in  std_logic;
+    pause_i       : in  std_logic;
+    resume_i      : in  std_logic;
+    stop_i        : in  std_logic := '0';
+    song_done_i   : in  std_logic;
+    state_o       : out std_logic_vector(2 downto 0)
   );
 end entity;
 
@@ -20,33 +25,63 @@ begin
   process (clk_i)
   begin
     if rising_edge(clk_i) then
-      if rst_i = '1' then
+      if rst_i = '1' or load_begin_i = '1' then
         state <= S_MENU;
+      elsif load_commit_i = '1' and chart_ready_i = '1' then
+        state <= S_READY;
       else
         case state is
           when S_MENU =>
-            if start_i = '1' then state <= S_READY; end if;
+            if chart_ready_i = '1' and start_i = '1' then
+              state <= S_PLAYING;
+            end if;
+
           when S_READY =>
-            if start_i = '1' then state <= S_PLAYING; end if;
+            if stop_i = '1' then
+              state <= S_MENU;
+            elsif start_i = '1' and chart_ready_i = '1' then
+              state <= S_PLAYING;
+            end if;
+
           when S_PLAYING =>
-            if song_done_i = '1' then
+            if stop_i = '1' then
+              if chart_ready_i = '1' then
+                state <= S_READY;
+              else
+                state <= S_MENU;
+              end if;
+            elsif song_done_i = '1' then
               state <= S_RESULTS;
             elsif pause_i = '1' then
               state <= S_PAUSED;
             end if;
+
           when S_PAUSED =>
-            if resume_i = '1' then state <= S_PLAYING; end if;
+            if stop_i = '1' then
+              if chart_ready_i = '1' then
+                state <= S_READY;
+              else
+                state <= S_MENU;
+              end if;
+            elsif resume_i = '1' or start_i = '1' then
+              state <= S_PLAYING;
+            end if;
+
           when S_RESULTS =>
-            if start_i = '1' then state <= S_MENU; end if;
+            if stop_i = '1' then
+              state <= S_MENU;
+            elsif start_i = '1' and chart_ready_i = '1' then
+              state <= S_PLAYING;
+            end if;
         end case;
       end if;
     end if;
   end process;
 
   with state select state_o <=
-    "000" when S_MENU,
-    "001" when S_READY,
-    "010" when S_PLAYING,
-    "011" when S_PAUSED,
-    "100" when S_RESULTS;
+    STATE_MENU    when S_MENU,
+    STATE_READY   when S_READY,
+    STATE_PLAYING when S_PLAYING,
+    STATE_PAUSED  when S_PAUSED,
+    STATE_RESULTS when S_RESULTS;
 end architecture;

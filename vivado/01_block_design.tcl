@@ -87,6 +87,40 @@ proc connect_bd_net_once {args} {
     }
 }
 
+proc ensure_pin_connected_to_driver {driver_pin target_pin} {
+    set driver_nets [get_bd_nets -quiet -of_objects $driver_pin]
+    set target_nets [get_bd_nets -quiet -of_objects $target_pin]
+    if {[llength $target_nets] == 1 && [llength $driver_nets] == 1 && [lindex $target_nets 0] eq [lindex $driver_nets 0]} {
+        return
+    }
+    foreach net $target_nets {
+        disconnect_bd_net $net $target_pin
+    }
+    connect_bd_net_once $driver_pin $target_pin
+}
+
+proc assert_pin_tied_to {pin_path expected_driver_path expected_polarity} {
+    set pin [get_bd_pins -quiet $pin_path]
+    set driver [get_bd_pins -quiet $expected_driver_path]
+    if {[llength $pin] != 1} {
+        error "Reset check failed: missing BD pin $pin_path"
+    }
+    if {[llength $driver] != 1} {
+        error "Reset check failed: missing driver BD pin $expected_driver_path"
+    }
+    set pin_nets [get_bd_nets -quiet -of_objects $pin]
+    set driver_nets [get_bd_nets -quiet -of_objects $driver]
+    if {[llength $pin_nets] != 1 || [llength $driver_nets] != 1 || [lindex $pin_nets 0] ne [lindex $driver_nets 0]} {
+        error "Reset check failed: $pin_path is not connected to $expected_driver_path (pin nets: $pin_nets, driver nets: $driver_nets)"
+    }
+    if {$expected_polarity ne ""} {
+        set actual_polarity [get_property -quiet CONFIG.POLARITY $pin]
+        if {$actual_polarity ne "" && $actual_polarity ne $expected_polarity} {
+            error "Reset check failed: $pin_path has polarity $actual_polarity (expected $expected_polarity)"
+        }
+    }
+}
+
 proc connect_bd_intf_once {master slave} {
     set master_nets [get_bd_intf_nets -quiet -of_objects $master]
     set slave_nets [get_bd_intf_nets -quiet -of_objects $slave]
@@ -159,10 +193,17 @@ foreach pin_name {det_clken} {
 }
 set axi_enable [get_bd_pins -quiet v_tc_0/s_axi_aclken]
 if {[llength $axi_enable]} { connect_bd_net_once [get_bd_pins tie_high/dout] $axi_enable }
-foreach pin_name {aux_reset_in mb_debug_sys_rst} {
-    foreach reset_name {rst_axi rst_pixel} {
-        set pin [get_bd_pins -quiet $reset_name/$pin_name]
-        if {[llength $pin]} { connect_bd_net_once [get_bd_pins tie_low/dout] $pin }
+# proc_sys_reset aux_reset_in is active-low by default (C_AUX_RESET_HIGH=0), so
+# tie it high to keep reset deasserted. mb_debug_sys_rst is active-high, so keep
+# it tied low.
+foreach reset_name {rst_axi rst_pixel} {
+    set aux_pin [get_bd_pins -quiet $reset_name/aux_reset_in]
+    if {[llength $aux_pin]} {
+        ensure_pin_connected_to_driver [get_bd_pins tie_high/dout] $aux_pin
+    }
+    set dbg_pin [get_bd_pins -quiet $reset_name/mb_debug_sys_rst]
+    if {[llength $dbg_pin]} {
+        ensure_pin_connected_to_driver [get_bd_pins tie_low/dout] $dbg_pin
     }
 }
 
@@ -185,5 +226,20 @@ foreach {port_name intf_pin} {
 
 assign_bd_address
 validate_bd_design
+
+# Verify reset tie-offs after validation so regeneration cannot silently hold
+# either reset controller asserted.
+if {[get_property CONFIG.CONST_VAL $tie_high] ne "1"} {
+    error "Reset check failed: tie_high CONST_VAL must be 1."
+}
+if {[get_property CONFIG.CONST_VAL $tie_low] ne "0"} {
+    error "Reset check failed: tie_low CONST_VAL must be 0."
+}
+foreach reset_name {rst_axi rst_pixel} {
+    assert_pin_tied_to "$reset_name/aux_reset_in" "tie_high/dout" "ACTIVE_LOW"
+    assert_pin_tied_to "$reset_name/mb_debug_sys_rst" "tie_low/dout" "ACTIVE_HIGH"
+}
+assert_pin_tied_to "rst_axi/dcm_locked" "tie_high/dout" ""
+
 save_bd_design
-puts "Milestone 1 saved: [llength [get_bd_cells -hier]] BD cells; PS FCLK0=50 MHz; pixel clock=74.25 MHz."
+puts "Milestone 1 saved: [llength [get_bd_cells -hier]] BD cells; PS FCLK0=50 MHz; pixel clock=74.25 MHz; reset tie-offs verified."

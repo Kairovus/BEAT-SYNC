@@ -2,8 +2,8 @@
 //Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 //--------------------------------------------------------------------------------
 //Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
-//Date        : Thu Dec  3 12:26:12 2026
-//Host        : LAPTOP-Bahari running 64-bit major release  (build 9200)
+//Date        : Thu Dec  3 14:52:45 2026
+//Host        : IPHONE-12 running 64-bit major release  (build 9200)
 //Command     : generate_target system_design.bd
 //Design      : system_design
 //Purpose     : IP block netlist
@@ -33,6 +33,7 @@ module system_design
     FIXED_IO_ps_clk,
     FIXED_IO_ps_porb,
     FIXED_IO_ps_srstb,
+    button_i,
     clock_wizard_reset,
     fclk_clock_alive,
     hdmi_clock_locked,
@@ -62,13 +63,14 @@ module system_design
   (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_CLK" *) inout FIXED_IO_ps_clk;
   (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_PORB" *) inout FIXED_IO_ps_porb;
   (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_SRSTB" *) inout FIXED_IO_ps_srstb;
+  input [3:0]button_i;
   output [0:0]clock_wizard_reset;
   output fclk_clock_alive;
   output hdmi_clock_locked;
-  (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx CLK_N" *) (* X_INTERFACE_MODE = "Master" *) output hdmi_tx_clk_n;
-  (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx CLK_P" *) output hdmi_tx_clk_p;
-  (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx DATA_N" *) output [2:0]hdmi_tx_data_n;
-  (* X_INTERFACE_INFO = "digilentinc.com:interface:tmds:1.0 hdmi_tx DATA_P" *) output [2:0]hdmi_tx_data_p;
+  output hdmi_tx_clk_n;
+  output hdmi_tx_clk_p;
+  output [2:0]hdmi_tx_data_n;
+  output [2:0]hdmi_tx_data_p;
   output [0:0]ps_reset_asserted;
 
   wire [14:0]DDR_addr;
@@ -92,6 +94,13 @@ module system_design
   wire FIXED_IO_ps_clk;
   wire FIXED_IO_ps_porb;
   wire FIXED_IO_ps_srstb;
+  wire [15:0]axi_bram_ctrl_0_BRAM_PORTA_ADDR;
+  wire axi_bram_ctrl_0_BRAM_PORTA_CLK;
+  wire [31:0]axi_bram_ctrl_0_BRAM_PORTA_DIN;
+  wire [31:0]axi_bram_ctrl_0_BRAM_PORTA_DOUT;
+  wire axi_bram_ctrl_0_BRAM_PORTA_EN;
+  wire axi_bram_ctrl_0_BRAM_PORTA_RST;
+  wire [3:0]axi_bram_ctrl_0_BRAM_PORTA_WE;
   wire [8:0]axi_smc_0_M00_AXI_ARADDR;
   wire axi_smc_0_M00_AXI_ARREADY;
   wire axi_smc_0_M00_AXI_ARVALID;
@@ -109,6 +118,54 @@ module system_design
   wire axi_smc_0_M00_AXI_WREADY;
   wire [3:0]axi_smc_0_M00_AXI_WSTRB;
   wire axi_smc_0_M00_AXI_WVALID;
+  wire [5:0]axi_smc_0_M01_AXI_ARADDR;
+  wire axi_smc_0_M01_AXI_ARREADY;
+  wire axi_smc_0_M01_AXI_ARVALID;
+  wire [5:0]axi_smc_0_M01_AXI_AWADDR;
+  wire axi_smc_0_M01_AXI_AWREADY;
+  wire axi_smc_0_M01_AXI_AWVALID;
+  wire axi_smc_0_M01_AXI_BREADY;
+  wire [1:0]axi_smc_0_M01_AXI_BRESP;
+  wire axi_smc_0_M01_AXI_BVALID;
+  wire [31:0]axi_smc_0_M01_AXI_RDATA;
+  wire axi_smc_0_M01_AXI_RREADY;
+  wire [1:0]axi_smc_0_M01_AXI_RRESP;
+  wire axi_smc_0_M01_AXI_RVALID;
+  wire [31:0]axi_smc_0_M01_AXI_WDATA;
+  wire axi_smc_0_M01_AXI_WREADY;
+  wire [3:0]axi_smc_0_M01_AXI_WSTRB;
+  wire axi_smc_0_M01_AXI_WVALID;
+  wire [15:0]axi_smc_0_M02_AXI_ARADDR;
+  wire [2:0]axi_smc_0_M02_AXI_ARPROT;
+  wire axi_smc_0_M02_AXI_ARREADY;
+  wire axi_smc_0_M02_AXI_ARVALID;
+  wire [15:0]axi_smc_0_M02_AXI_AWADDR;
+  wire [2:0]axi_smc_0_M02_AXI_AWPROT;
+  wire axi_smc_0_M02_AXI_AWREADY;
+  wire axi_smc_0_M02_AXI_AWVALID;
+  wire axi_smc_0_M02_AXI_BREADY;
+  wire [1:0]axi_smc_0_M02_AXI_BRESP;
+  wire axi_smc_0_M02_AXI_BVALID;
+  wire [31:0]axi_smc_0_M02_AXI_RDATA;
+  wire axi_smc_0_M02_AXI_RREADY;
+  wire [1:0]axi_smc_0_M02_AXI_RRESP;
+  wire axi_smc_0_M02_AXI_RVALID;
+  wire [31:0]axi_smc_0_M02_AXI_WDATA;
+  wire axi_smc_0_M02_AXI_WREADY;
+  wire [3:0]axi_smc_0_M02_AXI_WSTRB;
+  wire axi_smc_0_M02_AXI_WVALID;
+  wire [31:0]beat_sync_core_0_BRAM_CHART_ADDR;
+  wire beat_sync_core_0_BRAM_CHART_CLK;
+  wire [31:0]beat_sync_core_0_BRAM_CHART_DIN;
+  wire [31:0]beat_sync_core_0_BRAM_CHART_DOUT;
+  wire beat_sync_core_0_BRAM_CHART_EN;
+  wire beat_sync_core_0_BRAM_CHART_RST;
+  wire [3:0]beat_sync_core_0_BRAM_CHART_WE;
+  wire beat_sync_core_0_active_video_o;
+  wire beat_sync_core_0_hsync_o;
+  wire [23:0]beat_sync_core_0_rgb_o;
+  wire beat_sync_core_0_vsync_o;
+  wire [3:0]button_i;
   wire clk_wiz_0_clk_out1;
   wire [0:0]clock_wizard_reset;
   wire fclk_clock_alive;
@@ -162,10 +219,6 @@ module system_design
   wire [0:0]rst_axi_peripheral_aresetn;
   wire [0:0]rst_pixel_peripheral_aresetn;
   wire [0:0]rst_pixel_peripheral_reset;
-  wire test_pattern_0_active_video_o;
-  wire test_pattern_0_hsync_o;
-  wire [23:0]test_pattern_0_rgb_o;
-  wire test_pattern_0_vsync_o;
   wire [0:0]tie_high_dout;
   wire [0:0]tie_low_dout;
   wire video_timing_0_active_o;
@@ -174,6 +227,37 @@ module system_design
   wire [10:0]video_timing_0_pixel_y_o;
   wire video_timing_0_vsync_o;
 
+  (* BMM_INFO_ADDRESS_SPACE = "byte  0x42000000 32 > system_design chart_bram_0" *) 
+  (* KEEP_HIERARCHY = "YES" *) 
+  system_design_axi_bram_ctrl_0_0 axi_bram_ctrl_0
+       (.bram_addr_a(axi_bram_ctrl_0_BRAM_PORTA_ADDR),
+        .bram_clk_a(axi_bram_ctrl_0_BRAM_PORTA_CLK),
+        .bram_en_a(axi_bram_ctrl_0_BRAM_PORTA_EN),
+        .bram_rddata_a(axi_bram_ctrl_0_BRAM_PORTA_DOUT),
+        .bram_rst_a(axi_bram_ctrl_0_BRAM_PORTA_RST),
+        .bram_we_a(axi_bram_ctrl_0_BRAM_PORTA_WE),
+        .bram_wrdata_a(axi_bram_ctrl_0_BRAM_PORTA_DIN),
+        .s_axi_aclk(processing_system7_0_FCLK_CLK0),
+        .s_axi_araddr(axi_smc_0_M02_AXI_ARADDR),
+        .s_axi_aresetn(rst_axi_peripheral_aresetn),
+        .s_axi_arprot(axi_smc_0_M02_AXI_ARPROT),
+        .s_axi_arready(axi_smc_0_M02_AXI_ARREADY),
+        .s_axi_arvalid(axi_smc_0_M02_AXI_ARVALID),
+        .s_axi_awaddr(axi_smc_0_M02_AXI_AWADDR),
+        .s_axi_awprot(axi_smc_0_M02_AXI_AWPROT),
+        .s_axi_awready(axi_smc_0_M02_AXI_AWREADY),
+        .s_axi_awvalid(axi_smc_0_M02_AXI_AWVALID),
+        .s_axi_bready(axi_smc_0_M02_AXI_BREADY),
+        .s_axi_bresp(axi_smc_0_M02_AXI_BRESP),
+        .s_axi_bvalid(axi_smc_0_M02_AXI_BVALID),
+        .s_axi_rdata(axi_smc_0_M02_AXI_RDATA),
+        .s_axi_rready(axi_smc_0_M02_AXI_RREADY),
+        .s_axi_rresp(axi_smc_0_M02_AXI_RRESP),
+        .s_axi_rvalid(axi_smc_0_M02_AXI_RVALID),
+        .s_axi_wdata(axi_smc_0_M02_AXI_WDATA),
+        .s_axi_wready(axi_smc_0_M02_AXI_WREADY),
+        .s_axi_wstrb(axi_smc_0_M02_AXI_WSTRB),
+        .s_axi_wvalid(axi_smc_0_M02_AXI_WVALID));
   system_design_axi_smc_0_0 axi_smc_0
        (.M00_AXI_araddr(axi_smc_0_M00_AXI_ARADDR),
         .M00_AXI_arready(axi_smc_0_M00_AXI_ARREADY),
@@ -192,6 +276,42 @@ module system_design
         .M00_AXI_wready(axi_smc_0_M00_AXI_WREADY),
         .M00_AXI_wstrb(axi_smc_0_M00_AXI_WSTRB),
         .M00_AXI_wvalid(axi_smc_0_M00_AXI_WVALID),
+        .M01_AXI_araddr(axi_smc_0_M01_AXI_ARADDR),
+        .M01_AXI_arready(axi_smc_0_M01_AXI_ARREADY),
+        .M01_AXI_arvalid(axi_smc_0_M01_AXI_ARVALID),
+        .M01_AXI_awaddr(axi_smc_0_M01_AXI_AWADDR),
+        .M01_AXI_awready(axi_smc_0_M01_AXI_AWREADY),
+        .M01_AXI_awvalid(axi_smc_0_M01_AXI_AWVALID),
+        .M01_AXI_bready(axi_smc_0_M01_AXI_BREADY),
+        .M01_AXI_bresp(axi_smc_0_M01_AXI_BRESP),
+        .M01_AXI_bvalid(axi_smc_0_M01_AXI_BVALID),
+        .M01_AXI_rdata(axi_smc_0_M01_AXI_RDATA),
+        .M01_AXI_rready(axi_smc_0_M01_AXI_RREADY),
+        .M01_AXI_rresp(axi_smc_0_M01_AXI_RRESP),
+        .M01_AXI_rvalid(axi_smc_0_M01_AXI_RVALID),
+        .M01_AXI_wdata(axi_smc_0_M01_AXI_WDATA),
+        .M01_AXI_wready(axi_smc_0_M01_AXI_WREADY),
+        .M01_AXI_wstrb(axi_smc_0_M01_AXI_WSTRB),
+        .M01_AXI_wvalid(axi_smc_0_M01_AXI_WVALID),
+        .M02_AXI_araddr(axi_smc_0_M02_AXI_ARADDR),
+        .M02_AXI_arprot(axi_smc_0_M02_AXI_ARPROT),
+        .M02_AXI_arready(axi_smc_0_M02_AXI_ARREADY),
+        .M02_AXI_arvalid(axi_smc_0_M02_AXI_ARVALID),
+        .M02_AXI_awaddr(axi_smc_0_M02_AXI_AWADDR),
+        .M02_AXI_awprot(axi_smc_0_M02_AXI_AWPROT),
+        .M02_AXI_awready(axi_smc_0_M02_AXI_AWREADY),
+        .M02_AXI_awvalid(axi_smc_0_M02_AXI_AWVALID),
+        .M02_AXI_bready(axi_smc_0_M02_AXI_BREADY),
+        .M02_AXI_bresp(axi_smc_0_M02_AXI_BRESP),
+        .M02_AXI_bvalid(axi_smc_0_M02_AXI_BVALID),
+        .M02_AXI_rdata(axi_smc_0_M02_AXI_RDATA),
+        .M02_AXI_rready(axi_smc_0_M02_AXI_RREADY),
+        .M02_AXI_rresp(axi_smc_0_M02_AXI_RRESP),
+        .M02_AXI_rvalid(axi_smc_0_M02_AXI_RVALID),
+        .M02_AXI_wdata(axi_smc_0_M02_AXI_WDATA),
+        .M02_AXI_wready(axi_smc_0_M02_AXI_WREADY),
+        .M02_AXI_wstrb(axi_smc_0_M02_AXI_WSTRB),
+        .M02_AXI_wvalid(axi_smc_0_M02_AXI_WVALID),
         .S00_AXI_araddr(processing_system7_0_M_AXI_GP0_ARADDR),
         .S00_AXI_arburst(processing_system7_0_M_AXI_GP0_ARBURST),
         .S00_AXI_arcache(processing_system7_0_M_AXI_GP0_ARCACHE),
@@ -232,6 +352,60 @@ module system_design
         .S00_AXI_wvalid(processing_system7_0_M_AXI_GP0_WVALID),
         .aclk(processing_system7_0_FCLK_CLK0),
         .aresetn(rst_axi_interconnect_aresetn));
+  system_design_beat_sync_core_0_0 beat_sync_core_0
+       (.active_video_i(video_timing_0_active_o),
+        .active_video_o(beat_sync_core_0_active_video_o),
+        .bram_addr(beat_sync_core_0_BRAM_CHART_ADDR),
+        .bram_clk(beat_sync_core_0_BRAM_CHART_CLK),
+        .bram_din(beat_sync_core_0_BRAM_CHART_DIN),
+        .bram_dout(beat_sync_core_0_BRAM_CHART_DOUT),
+        .bram_en(beat_sync_core_0_BRAM_CHART_EN),
+        .bram_rst(beat_sync_core_0_BRAM_CHART_RST),
+        .bram_we(beat_sync_core_0_BRAM_CHART_WE),
+        .button_i(button_i),
+        .hsync_i(video_timing_0_hsync_o),
+        .hsync_o(beat_sync_core_0_hsync_o),
+        .pixel_clk_i(clk_wiz_0_clk_out1),
+        .pixel_rst_i(rst_pixel_peripheral_reset),
+        .pixel_x_i(video_timing_0_pixel_x_o),
+        .pixel_y_i(video_timing_0_pixel_y_o),
+        .rgb_o(beat_sync_core_0_rgb_o),
+        .s_axi_aclk(processing_system7_0_FCLK_CLK0),
+        .s_axi_araddr(axi_smc_0_M01_AXI_ARADDR),
+        .s_axi_aresetn(rst_axi_peripheral_aresetn),
+        .s_axi_arready(axi_smc_0_M01_AXI_ARREADY),
+        .s_axi_arvalid(axi_smc_0_M01_AXI_ARVALID),
+        .s_axi_awaddr(axi_smc_0_M01_AXI_AWADDR),
+        .s_axi_awready(axi_smc_0_M01_AXI_AWREADY),
+        .s_axi_awvalid(axi_smc_0_M01_AXI_AWVALID),
+        .s_axi_bready(axi_smc_0_M01_AXI_BREADY),
+        .s_axi_bresp(axi_smc_0_M01_AXI_BRESP),
+        .s_axi_bvalid(axi_smc_0_M01_AXI_BVALID),
+        .s_axi_rdata(axi_smc_0_M01_AXI_RDATA),
+        .s_axi_rready(axi_smc_0_M01_AXI_RREADY),
+        .s_axi_rresp(axi_smc_0_M01_AXI_RRESP),
+        .s_axi_rvalid(axi_smc_0_M01_AXI_RVALID),
+        .s_axi_wdata(axi_smc_0_M01_AXI_WDATA),
+        .s_axi_wready(axi_smc_0_M01_AXI_WREADY),
+        .s_axi_wstrb(axi_smc_0_M01_AXI_WSTRB),
+        .s_axi_wvalid(axi_smc_0_M01_AXI_WVALID),
+        .vsync_i(video_timing_0_vsync_o),
+        .vsync_o(beat_sync_core_0_vsync_o));
+  system_design_chart_bram_0_0 chart_bram_0
+       (.addra({1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,1'b0,axi_bram_ctrl_0_BRAM_PORTA_ADDR}),
+        .addrb(beat_sync_core_0_BRAM_CHART_ADDR),
+        .clka(axi_bram_ctrl_0_BRAM_PORTA_CLK),
+        .clkb(beat_sync_core_0_BRAM_CHART_CLK),
+        .dina(axi_bram_ctrl_0_BRAM_PORTA_DIN),
+        .dinb(beat_sync_core_0_BRAM_CHART_DIN),
+        .douta(axi_bram_ctrl_0_BRAM_PORTA_DOUT),
+        .doutb(beat_sync_core_0_BRAM_CHART_DOUT),
+        .ena(axi_bram_ctrl_0_BRAM_PORTA_EN),
+        .enb(beat_sync_core_0_BRAM_CHART_EN),
+        .rsta(axi_bram_ctrl_0_BRAM_PORTA_RST),
+        .rstb(beat_sync_core_0_BRAM_CHART_RST),
+        .wea(axi_bram_ctrl_0_BRAM_PORTA_WE),
+        .web(beat_sync_core_0_BRAM_CHART_WE));
   system_design_clk_wiz_0_0 clk_wiz_0
        (.clk_in1(processing_system7_0_FCLK_CLK0),
         .clk_out1(clk_wiz_0_clk_out1),
@@ -240,6 +414,8 @@ module system_design
   system_design_fclk_heartbeat_0_0 fclk_heartbeat_0
        (.clk_i(processing_system7_0_FCLK_CLK0),
         .led_o(fclk_clock_alive));
+  (* BMM_INFO_PROCESSOR = "arm > system_design axi_bram_ctrl_0" *) 
+  (* KEEP_HIERARCHY = "YES" *) 
   system_design_processing_system7_0_0 processing_system7_0
        (.DDR_Addr(DDR_addr),
         .DDR_BankAddr(DDR_ba),
@@ -307,17 +483,17 @@ module system_design
   system_design_reset_polarity_0 reset_polarity
        (.Op1(processing_system7_0_FCLK_RESET0_N),
         .Res(ps_reset_asserted));
-  system_design_rgb2dvi_0_0 rgb2dvi_0
+  system_design_rgb2dvi_0_1 rgb2dvi_0
        (.PixelClk(clk_wiz_0_clk_out1),
         .TMDS_Clk_n(hdmi_tx_clk_n),
         .TMDS_Clk_p(hdmi_tx_clk_p),
         .TMDS_Data_n(hdmi_tx_data_n),
         .TMDS_Data_p(hdmi_tx_data_p),
         .aRst(rst_pixel_peripheral_reset),
-        .vid_pData(test_pattern_0_rgb_o),
-        .vid_pHSync(test_pattern_0_hsync_o),
-        .vid_pVDE(test_pattern_0_active_video_o),
-        .vid_pVSync(test_pattern_0_vsync_o));
+        .vid_pData(beat_sync_core_0_rgb_o),
+        .vid_pHSync(beat_sync_core_0_hsync_o),
+        .vid_pVDE(beat_sync_core_0_active_video_o),
+        .vid_pVSync(beat_sync_core_0_vsync_o));
   system_design_rst_axi_0 rst_axi
        (.aux_reset_in(tie_high_dout),
         .dcm_locked(1'b1),
@@ -335,16 +511,6 @@ module system_design
         .peripheral_aresetn(rst_pixel_peripheral_aresetn),
         .peripheral_reset(rst_pixel_peripheral_reset),
         .slowest_sync_clk(clk_wiz_0_clk_out1));
-  system_design_test_pattern_0_0 test_pattern_0
-       (.active_i(video_timing_0_active_o),
-        .active_video_o(test_pattern_0_active_video_o),
-        .hsync_i(video_timing_0_hsync_o),
-        .hsync_o(test_pattern_0_hsync_o),
-        .pixel_x_i(video_timing_0_pixel_x_o),
-        .pixel_y_i(video_timing_0_pixel_y_o),
-        .rgb_o(test_pattern_0_rgb_o),
-        .vsync_i(video_timing_0_vsync_o),
-        .vsync_o(test_pattern_0_vsync_o));
   system_design_tie_high_0 tie_high
        (.dout(tie_high_dout));
   system_design_tie_low_0 tie_low

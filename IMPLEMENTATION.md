@@ -24,9 +24,9 @@ This commit creates the first source scaffold for the architecture described in 
 - The renderer assumes the caller supplies pixel coordinates and active-video timing. Instantiate VTC/AXI4-Stream to Video Out/RGB2DVI in Vivado.
 - HDMI audio is not implemented here. RGB2DVI is video-only; audio requires a verified HDMI TX subsystem or a separate custom data-island/TMDS implementation.
 - `software/src/main.c` will not build until Vivado generates `XPAR_BEAT_SYNC_REGS_0_S00_AXI_BASEADDR` and the Vitis BSP provides FatFs/Xilinx headers.
-- Milestone 3 adds HDMI-only constraints sourced from Digilent's Zybo-Z7 Master XDC. Full-board constraints and physical board validation remain pending.
+- Milestone 3 adds HDMI-only constraints sourced from Digilent's Zybo-Z7 Master XDC. Physical board HDMI test-pattern output is verified (volatile diagnostic bitstream); full-board constraints, gameplay, and audio validation remain pending.
 
-The scaffold is not a completed or hardware-validated game. Video timing and test-pattern testbenches pass, and Vivado 2026.1 implementation generated a bitstream, but there is no implemented AXI register/chart-memory path or gameplay. The first HDMI test showed no signal after FPGA-only programming; the pixel clock depends on PS7 FCLK_CLK0, so initialize the PS7 before retesting. See [`implementation-status.md`](implementation-status.md) and [`docs/task-list.md`](docs/task-list.md) for status and next work.
+The scaffold is not a completed or hardware-validated game. Video timing and test-pattern testbenches pass, and the Zybo Z7-10 displays the 1280×720 HDMI test pattern after tying `aux_reset_in` high and initializing PS7, but there is no validated AXI register/chart-memory path, gameplay, audio output, Vitis build, or power-cycle persistence. See [`implementation-status.md`](implementation-status.md) and [`docs/task-list.md`](docs/task-list.md) for status and next work.
 
 ## First Vivado actions
 

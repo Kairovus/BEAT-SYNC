@@ -6,7 +6,12 @@ if {![file exists $project_file]} {
     error "BEAT-SYNC.xpr not found at $project_file"
 }
 
-open_project $project_file
+set opened_here 0
+if {[llength [current_project -quiet]] == 0} {
+    open_project $project_file
+    set opened_here 1
+}
+
 source [file join $repo_root vivado add_rtl_sources.tcl]
 
 set sim_fileset [get_filesets -quiet sim_1]
@@ -19,21 +24,29 @@ set tb_files [list \
     [file join $repo_root hardware sim tb_test_pattern.vhd]]
 
 foreach tb_file $tb_files {
-    if {![llength [get_files -quiet -all -of_objects $sim_fileset $tb_file]]} {
-        add_files -fileset sim_1 -norecurse $tb_file
+    if {[find_fileset_file $sim_fileset $tb_file] eq ""} {
+        add_files -fileset sim_1 -norecurse [list $tb_file]
     }
-    set file_object [get_files -quiet -all -of_objects $sim_fileset $tb_file]
-    if {[llength $file_object]} {
+    set file_object [find_fileset_file $sim_fileset $tb_file]
+    if {$file_object ne ""} {
         set_property file_type {VHDL 2008} $file_object
+    } else {
+        error "Failed to register simulation testbench: $tb_file"
     }
 }
 
+set_property -name {xsim.simulate.runtime} -value {all} -objects $sim_fileset
 update_compile_order -fileset sim_1
 
 foreach top_name {tb_video_timing tb_test_pattern} {
-    set_property top $top_name [get_filesets sim_1]
+    set_property top $top_name $sim_fileset
     update_compile_order -fileset sim_1
+    catch { reset_simulation -simset $sim_fileset -mode behavioral }
     launch_simulation -mode behavioral
     close_sim
 }
+
 puts "Milestone 2 simulation runner completed both testbenches."
+if {$opened_here} {
+    close_project
+}

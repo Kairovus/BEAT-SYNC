@@ -50,17 +50,20 @@ set_property -dict [list \
     CONFIG.max_lines_per_frame {2048} \
     CONFIG.GEN_VIDEO_FORMAT {RGB}] $vtc
 
-set det_clken [get_bd_pins -quiet v_tc_0/det_clken]
-if {[llength $det_clken]} {
-    set old_net [get_bd_nets -quiet -of_objects $det_clken]
-    if {[llength $old_net]} { delete_bd_objs $old_net }
-    connect_bd_net [get_bd_pins tie_low/dout] $det_clken
-}
-set gen_clken [get_bd_pins -quiet v_tc_0/gen_clken]
-if {[llength $gen_clken]} {
-    set old_net [get_bd_nets -quiet -of_objects $gen_clken]
-    if {[llength $old_net]} { disconnect_bd_net -net [lindex $old_net 0] $gen_clken }
-    connect_bd_net [get_bd_pins tie_low/dout] $gen_clken
+set tie_low_pin [get_bd_pins tie_low/dout]
+foreach pin_name {det_clken gen_clken} {
+    set pin [get_bd_pins -quiet v_tc_0/$pin_name]
+    if {[llength $pin]} {
+        set old_net [get_bd_nets -quiet -of_objects $pin]
+        set tie_low_net [get_bd_nets -quiet -of_objects $tie_low_pin]
+        if {[llength $old_net] && (![llength $tie_low_net] || [lindex $old_net 0] ne [lindex $tie_low_net 0])} {
+            disconnect_bd_net [lindex $old_net 0] $pin
+        }
+        set current_net [get_bd_nets -quiet -of_objects $pin]
+        if {![llength $current_net]} {
+            connect_bd_net $tie_low_pin $pin
+        }
+    }
 }
 
 set timing_cell [get_bd_cells -quiet video_timing_0]

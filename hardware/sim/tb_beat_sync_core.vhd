@@ -1,0 +1,382 @@
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+use std.env.all;
+use work.beat_sync_pkg.all;
+
+-- End-to-end behavioral testbench for the full playable beat_sync_core:
+--   AXI4-Lite chart load handshake (valid + over-capacity error) ->
+--   BRAM chart_reader -> pooled note_controller -> input_controller debounce ->
+--   parallel hit_detector (single + 2-lane chords + hold) -> score_controller ->
+--   auto-miss combo reset -> STATE_RESULTS -> RBG-packed graphics_renderer check.
+entity tb_beat_sync_core is
+end entity;
+
+architecture sim of tb_beat_sync_core is
+  signal clk       : std_logic := '0';
+  signal rst       : std_logic := '1';
+  signal pixel_clk : std_logic := '0';
+  signal pixel_rst : std_logic := '1';
+
+  -- AXI4-Lite signals
+  signal awaddr  : std_logic_vector(5 downto 0) := (others => '0');
+  signal awvalid : std_logic := '0';
+  signal awready : std_logic;
+  signal wdata   : std_logic_vector(31 downto 0) := (others => '0');
+  signal wstrb   : std_logic_vector(3 downto 0) := (others => '1');
+  signal wvalid  : std_logic := '0';
+  signal wready  : std_logic;
+  signal bresp   : std_logic_vector(1 downto 0);
+  signal bvalid  : std_logic;
+  signal bready  : std_logic := '0';
+  signal araddr  : std_logic_vector(5 downto 0) := (others => '0');
+  signal arvalid : std_logic := '0';
+  signal arready : std_logic;
+  signal rdata   : std_logic_vector(31 downto 0);
+  signal rresp   : std_logic_vector(1 downto 0);
+  signal rvalid  : std_logic;
+  signal rready  : std_logic := '0';
+
+  -- Behavioral chart BRAM (1-cycle synchronous read latency)
+  type bram_mem_t is array (0 to 255) of std_logic_vector(31 downto 0);
+  signal bram_mem  : bram_mem_t := (others => (others => '0'));
+  signal bram_addr : unsigned(13 downto 0);
+  signal bram_en   : std_logic;
+  signal bram_dout : std_logic_vector(31 downto 0) := (others => '0');
+
+  -- Inputs & video raster
+  signal button_i     : std_logic_vector(3 downto 0) := (others => '0');
+  signal sample_tick  : std_logic := '0';
+  signal pixel_x      : unsigned(11 downto 0) := (others => '0');
+  signal pixel_y      : unsigned(10 downto 0) := (others => '0');
+  signal vsync_i      : std_logic := '0';
+  signal active_video : std_logic := '0';
+  signal rgb_o        : std_logic_vector(23 downto 0);
+  signal hsync_o      : std_logic;
+  signal vsync_o      : std_logic;
+  signal active_o     : std_logic;
+
+  -- Core telemetry
+  signal game_state          : std_logic_vector(2 downto 0);
+  signal chart_ready         : std_logic;
+  signal judgment_code_o     : std_logic_vector(2 downto 0);
+  signal judgment_valid_o    : std_logic;
+  signal lane_judgment_codes : std_logic_vector(11 downto 0);
+  signal lane_judgment_valid : std_logic_vector(3 downto 0);
+  signal score_o             : unsigned(31 downto 0);
+  signal combo_o             : unsigned(15 downto 0);
+  signal max_combo_o         : unsigned(15 downto 0);
+  signal song_time_us_o      : unsigned(63 downto 0);
+  signal song_time_ms_o      : unsigned(31 downto 0);
+begin
+  clk       <= not clk after 10 ns;        -- 50 MHz AXI/gameplay clock
+  pixel_clk <= not pixel_clk after 6734 ps; -- ~74.25 MHz HDMI pixel clock
+
+  -- Synchronous 1-cycle-latency BRAM model matching Vivado Block Memory Generator.
+  bram_proc : process (clk)
+  begin
+    if rising_edge(clk) then
+      if bram_en = '1' then
+        bram_dout <= bram_mem(to_integer(bram_addr(7 downto 0)));
+      end if;
+    end if;
+  end process;
+
+  dut : entity work.beat_sync_core
+    generic map (
+      CLK_HZ               => 1_000, -- 2-cycle debounce in sim for fast verification
+      SAMPLE_RATE_HZ       => 48_000,
+      DEBOUNCE_MS          => 2,
+      USE_INTERNAL_TICK    => false,
+      PACK_RBG_FOR_RGB2DVI => true,
+      DUAL_CLOCK_VIDEO     => true
+    )
+    port map (
+      clk_i                 => clk,
+      rst_i                 => rst,
+      pixel_clk_i           => pixel_clk,
+      pixel_rst_i           => pixel_rst,
+      s_axi_awaddr          => awaddr,
+      s_axi_awvalid         => awvalid,
+      s_axi_awready         => awready,
+      s_axi_wdata           => wdata,
+      s_axi_wstrb           => wstrb,
+      s_axi_wvalid          => wvalid,
+      s_axi_wready          => wready,
+      s_axi_bresp           => bresp,
+      s_axi_bvalid          => bvalid,
+      s_axi_bready          => bready,
+      s_axi_araddr          => araddr,
+      s_axi_arvalid         => arvalid,
+      s_axi_arready         => arready,
+      s_axi_rdata           => rdata,
+      s_axi_rresp           => rresp,
+      s_axi_rvalid          => rvalid,
+      s_axi_rready          => rready,
+      chart_bram_addr_o     => bram_addr,
+      chart_bram_en_o       => bram_en,
+      chart_bram_dout_i     => bram_dout,
+      button_i              => button_i,
+      audio_sample_tick_i   => sample_tick,
+      audio_level_i         => x"00001234",
+      pixel_x_i             => pixel_x,
+      pixel_y_i             => pixel_y,
+      hsync_i               => '0',
+      vsync_i               => vsync_i,
+      active_video_i        => active_video,
+      rgb_o                 => rgb_o,
+      hsync_o               => hsync_o,
+      vsync_o               => vsync_o,
+      active_video_o        => active_o,
+      game_state_o          => game_state,
+      chart_ready_o         => chart_ready,
+      judgment_code_o       => judgment_code_o,
+      judgment_valid_o      => judgment_valid_o,
+      lane_judgment_codes_o => lane_judgment_codes,
+      lane_judgment_valid_o => lane_judgment_valid,
+      score_o               => score_o,
+      combo_o               => combo_o,
+      max_combo_o           => max_combo_o,
+      song_time_us_o        => song_time_us_o,
+      song_time_ms_o        => song_time_ms_o
+    );
+
+  verify : process
+    variable rd_val  : std_logic_vector(31 downto 0);
+    variable time_lo : unsigned(31 downto 0);
+    variable time_hi : unsigned(31 downto 0);
+
+    procedure axi_write(addr : natural; val : unsigned(31 downto 0)) is
+      variable aw_done : boolean := false;
+      variable w_done  : boolean := false;
+    begin
+      wait until falling_edge(clk);
+      awaddr  <= std_logic_vector(to_unsigned(addr, 6));
+      awvalid <= '1';
+      wdata   <= std_logic_vector(val);
+      wstrb   <= "1111";
+      wvalid  <= '1';
+      bready  <= '1';
+
+      while not (aw_done and w_done) loop
+        wait until rising_edge(clk);
+        if awready = '1' and awvalid = '1' then
+          aw_done := true;
+        end if;
+        if wready = '1' and wvalid = '1' then
+          w_done := true;
+        end if;
+        wait until falling_edge(clk);
+        if aw_done then awvalid <= '0'; end if;
+        if w_done  then wvalid  <= '0'; end if;
+      end loop;
+
+      loop
+        wait until rising_edge(clk);
+        exit when bvalid = '1';
+      end loop;
+      assert bresp = "00" report "AXI write returned non-OKAY BRESP" severity failure;
+      wait until falling_edge(clk);
+      bready <= '0';
+    end procedure;
+
+    procedure axi_read(addr : natural; variable out_val : out std_logic_vector(31 downto 0)) is
+    begin
+      wait until falling_edge(clk);
+      araddr  <= std_logic_vector(to_unsigned(addr, 6));
+      arvalid <= '1';
+      rready  <= '1';
+
+      loop
+        wait until rising_edge(clk);
+        exit when arready = '1';
+      end loop;
+      wait until falling_edge(clk);
+      arvalid <= '0';
+
+      loop
+        wait until rising_edge(clk);
+        exit when rvalid = '1';
+      end loop;
+      assert rresp = "00" report "AXI read returned non-OKAY RRESP" severity failure;
+      out_val := rdata;
+      wait until falling_edge(clk);
+      rready <= '0';
+    end procedure;
+
+    procedure write_bsyn_note(
+      idx      : natural;
+      t_start  : natural;
+      t_end    : natural;
+      lane     : natural;
+      kind     : natural;
+      note_id  : natural
+    ) is
+      variable word2 : unsigned(31 downto 0);
+    begin
+      word2 := to_unsigned(kind * 256 + lane, 32);
+      bram_mem(idx * 4 + 0) <= std_logic_vector(to_unsigned(t_start, 32));
+      bram_mem(idx * 4 + 1) <= std_logic_vector(to_unsigned(t_end, 32));
+      bram_mem(idx * 4 + 2) <= std_logic_vector(word2);
+      bram_mem(idx * 4 + 3) <= std_logic_vector(to_unsigned(note_id, 32));
+    end procedure;
+
+    procedure advance_ms(ms_steps : positive) is
+    begin
+      wait until falling_edge(clk);
+      sample_tick <= '1';
+      for i in 1 to ms_steps * 48 loop
+        wait until rising_edge(clk);
+      end loop;
+      wait until falling_edge(clk);
+      sample_tick <= '0';
+    end procedure;
+
+    procedure press_buttons(mask : std_logic_vector(3 downto 0)) is
+    begin
+      wait until falling_edge(clk);
+      button_i <= mask;
+      for i in 1 to 6 loop
+        wait until rising_edge(clk);
+      end loop;
+      wait until falling_edge(clk);
+      button_i <= "0000";
+      for i in 1 to 6 loop
+        wait until rising_edge(clk);
+      end loop;
+    end procedure;
+  begin
+    -- Release reset in both clock domains.
+    for i in 1 to 4 loop
+      wait until rising_edge(clk);
+    end loop;
+    wait until falling_edge(clk);
+    rst <= '0';
+    wait until falling_edge(pixel_clk);
+    pixel_rst <= '0';
+    wait until rising_edge(clk);
+    assert game_state = STATE_MENU and chart_ready = '0'
+      report "Core must reset into STATE_MENU with chart_ready='0'" severity failure;
+
+    -- 1. Verify over-capacity chart commit triggers STATUS.LOAD_ERROR.
+    axi_write(16#10#, to_unsigned(5000, 32)); -- > MAX_CHART_NOTES (4096)
+    axi_write(16#00#, to_unsigned(16#10#, 32)); -- LOAD_COMMIT
+    axi_read(16#04#, rd_val);
+    assert rd_val(5) = '1' and rd_val(3) = '0'
+      report "Over-capacity LOAD_COMMIT must set LOAD_ERROR and keep CHART_READY low" severity failure;
+
+    -- 2. Execute PS-to-PL load sequence with 6 notes (tap, 2-lane chord, hold+tap chord, auto-miss).
+    axi_write(16#00#, to_unsigned(16#0C#, 32)); -- STOP | LOAD_BEGIN
+    write_bsyn_note(0, 100, 100, 0, 0, 0);
+    write_bsyn_note(1, 200, 200, 0, 0, 1);
+    write_bsyn_note(2, 200, 200, 3, 0, 2);
+    write_bsyn_note(3, 300, 450, 1, 1, 3);
+    write_bsyn_note(4, 300, 300, 2, 0, 4);
+    write_bsyn_note(5, 500, 500, 2, 0, 5);
+
+    axi_write(16#10#, to_unsigned(6, 32));      -- CHART_COUNT = 6
+    axi_write(16#00#, to_unsigned(16#10#, 32)); -- LOAD_COMMIT
+    axi_read(16#04#, rd_val);
+    assert rd_val(3) = '1' and rd_val(4) = '0' and rd_val(5) = '0' and rd_val(2 downto 0) = STATE_READY
+      report "Expected CHART_READY=1 and STATE_READY after valid LOAD_COMMIT" severity failure;
+
+    -- 3. Start gameplay and verify STATE_PLAYING.
+    axi_write(16#00#, to_unsigned(16#01#, 32)); -- START
+    wait until rising_edge(clk);
+    wait for 1 ns;
+    assert game_state = STATE_PLAYING
+      report "Core did not enter STATE_PLAYING after START" severity failure;
+
+    -- 4. Advance to t = 100 ms (all 6 notes are now prefetched into the pooled scheduler).
+    advance_ms(100);
+    wait for 1 ns;
+    assert song_time_ms_o = to_unsigned(100, 32)
+      report "Expected song_time_ms = 100 ms" severity failure;
+
+    -- 5. Trigger VSYNC CDC snapshot from 50 MHz -> 74.25 MHz and check RBG pixels.
+    wait until falling_edge(pixel_clk);
+    vsync_i <= '1';
+    wait until rising_edge(pixel_clk);
+    wait until falling_edge(pixel_clk);
+    vsync_i <= '0';
+    -- Allow 2-FF req + sys snapshot + 2-FF ack + 32-cycle VBLANK precompute to complete.
+    for i in 1 to 64 loop
+      wait until rising_edge(pixel_clk);
+    end loop;
+
+    wait until falling_edge(pixel_clk);
+    pixel_x      <= to_unsigned(400, 12); -- center of lane 0 (320..479)
+    pixel_y      <= to_unsigned(600, 11); -- JUDGE_Y (note 0 at t=100 ms)
+    active_video <= '1';
+    wait until rising_edge(pixel_clk);
+    wait for 1 ns;
+    assert active_o = '1' and rgb_o = x"22EED3"
+      report "Expected RBG-packed cyan pixel (0x22EED3) on lane 0 note head" severity failure;
+
+    wait until falling_edge(pixel_clk);
+    pixel_x      <= to_unsigned(560, 12); -- center of lane 1 (480..639)
+    pixel_y      <= to_unsigned(440, 11); -- middle of note 3 hold body (y=395..483)
+    active_video <= '1';
+    wait until rising_edge(pixel_clk);
+    wait for 1 ns;
+    assert rgb_o = x"9D4D17"
+      report "Expected RBG-packed hold-body pixel (0x9D4D17) on lane 1" severity failure;
+
+    wait until falling_edge(pixel_clk);
+    active_video <= '0';
+    wait until rising_edge(pixel_clk);
+    wait for 1 ns;
+    assert active_o = '0' and rgb_o = x"000000"
+      report "Blanking must output black (0x000000)" severity failure;
+
+    -- 6. Hit note 0 (lane 0 tap) -> Perfect: score = 300, combo = 1.
+    press_buttons("0001");
+    assert score_o = to_unsigned(300, 32) and combo_o = to_unsigned(1, 16)
+      report "Note 0 single-lane hit score/combo mismatch" severity failure;
+
+    -- 7. Advance to t = 200 ms and hit 2-lane chord (lanes 0 & 3) -> score = 903, combo = 3.
+    advance_ms(100);
+    press_buttons("1001");
+    assert score_o = to_unsigned(903, 32) and combo_o = to_unsigned(3, 16)
+      report "2-lane chord at 200 ms score/combo mismatch" severity failure;
+
+    -- 8. Advance to t = 300 ms and hit hold+tap chord (lanes 1 & 2) -> score = 1510, combo = 5.
+    advance_ms(100);
+    press_buttons("0110");
+    assert score_o = to_unsigned(1510, 32) and combo_o = to_unsigned(5, 16) and max_combo_o = to_unsigned(5, 16)
+      report "Hold+tap chord at 300 ms score/combo mismatch" severity failure;
+
+    -- 9. Leave note 5 (t = 500 ms) unpressed; advancing past 620 ms must auto-miss and end song.
+    advance_ms(325);
+    wait until rising_edge(clk);
+    wait for 1 ns;
+    assert combo_o = to_unsigned(0, 16) and max_combo_o = to_unsigned(5, 16) and score_o = to_unsigned(1510, 32)
+      report "Auto-miss of note 5 must reset combo while preserving score and max_combo" severity failure;
+    assert game_state = STATE_RESULTS
+      report "Core must transition to STATE_RESULTS after all notes are completed/expired" severity failure;
+
+    -- 10. Read back AXI4-Lite telemetry registers.
+    axi_read(16#18#, rd_val);
+    assert unsigned(rd_val) = to_unsigned(1510, 32)
+      report "AXI SCORE readback mismatch" severity failure;
+
+    axi_read(16#1C#, rd_val);
+    assert rd_val = x"00050000"
+      report "AXI COMBO_INFO readback mismatch (expected max_combo=5, combo=0)" severity failure;
+
+    axi_read(16#08#, rd_val);
+    time_lo := unsigned(rd_val);
+    axi_read(16#0C#, rd_val);
+    time_hi := unsigned(rd_val);
+    assert time_hi = 0 and time_lo >= to_unsigned(620_000, 32)
+      report "AXI SONG_TIME_LO/HI readback mismatch" severity failure;
+
+    axi_read(16#14#, rd_val);
+    assert rd_val = x"00001234"
+      report "AXI AUDIO_LEVEL readback mismatch" severity failure;
+
+    report "PASS: beat_sync_core end-to-end AXI load, BRAM scheduling, chords, auto-miss, HUD/RBG render, and results" severity note;
+    stop;
+    wait;
+  end process;
+end architecture;

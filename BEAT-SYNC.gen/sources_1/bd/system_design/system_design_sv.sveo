@@ -87,14 +87,15 @@ system_design_sv your_instance_name (
   .FIXED_IO_ps_srstb(FIXED_IO_ps_srstb), // inout wire FIXED_IO_ps_srstb
   .FIXED_IO_ps_clk(FIXED_IO_ps_clk), // inout wire FIXED_IO_ps_clk
   .FIXED_IO_ps_porb(FIXED_IO_ps_porb), // inout wire FIXED_IO_ps_porb
+  .hdmi_clock_locked(hdmi_clock_locked), // output wire hdmi_clock_locked
+  .ps_reset_asserted(ps_reset_asserted), // output wire [0:0] ps_reset_asserted
+  .clock_wizard_reset(clock_wizard_reset), // output wire [0:0] clock_wizard_reset
+  .fclk_clock_alive(fclk_clock_alive), // output wire fclk_clock_alive
   .hdmi_tx_clk_p(hdmi_tx_clk_p), // output wire hdmi_tx_clk_p
   .hdmi_tx_clk_n(hdmi_tx_clk_n), // output wire hdmi_tx_clk_n
   .hdmi_tx_data_p(hdmi_tx_data_p), // output wire [2:0] hdmi_tx_data_p
   .hdmi_tx_data_n(hdmi_tx_data_n), // output wire [2:0] hdmi_tx_data_n
-  .hdmi_clock_locked(hdmi_clock_locked), // output wire hdmi_clock_locked
-  .ps_reset_asserted(ps_reset_asserted), // output wire [0:0] ps_reset_asserted
-  .clock_wizard_reset(clock_wizard_reset), // output wire [0:0] clock_wizard_reset
-  .fclk_clock_alive(fclk_clock_alive) // output wire fclk_clock_alive
+  .button_i(button_i) // input wire [3:0] button_i
 );
 // INST_TAG_END ------  End cut for WRAPPER INSTANTIATION Template  ------
 

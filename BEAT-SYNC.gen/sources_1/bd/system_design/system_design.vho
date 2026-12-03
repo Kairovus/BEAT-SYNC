@@ -74,14 +74,15 @@ COMPONENT system_design
     FIXED_IO_ps_srstb : INOUT STD_LOGIC;
     FIXED_IO_ps_clk : INOUT STD_LOGIC;
     FIXED_IO_ps_porb : INOUT STD_LOGIC;
+    hdmi_clock_locked : OUT STD_LOGIC;
+    ps_reset_asserted : OUT STD_LOGIC_VECTOR(0 DOWNTO 0);
+    clock_wizard_reset : OUT STD_LOGIC_VECTOR(0 DOWNTO 0);
+    fclk_clock_alive : OUT STD_LOGIC;
     hdmi_tx_clk_p : OUT STD_LOGIC;
     hdmi_tx_clk_n : OUT STD_LOGIC;
     hdmi_tx_data_p : OUT STD_LOGIC_VECTOR(2 DOWNTO 0);
     hdmi_tx_data_n : OUT STD_LOGIC_VECTOR(2 DOWNTO 0);
-    hdmi_clock_locked : OUT STD_LOGIC;
-    ps_reset_asserted : OUT STD_LOGIC_VECTOR(0 DOWNTO 0);
-    clock_wizard_reset : OUT STD_LOGIC_VECTOR(0 DOWNTO 0);
-    fclk_clock_alive : OUT STD_LOGIC
+    button_i : IN STD_LOGIC_VECTOR(3 DOWNTO 0)
   );
 END COMPONENT;
 -- COMP_TAG_END ------  End cut for COMPONENT Declaration  ------
@@ -113,14 +114,15 @@ your_instance_name : system_design
     FIXED_IO_ps_srstb => FIXED_IO_ps_srstb,
     FIXED_IO_ps_clk => FIXED_IO_ps_clk,
     FIXED_IO_ps_porb => FIXED_IO_ps_porb,
+    hdmi_clock_locked => hdmi_clock_locked,
+    ps_reset_asserted => ps_reset_asserted,
+    clock_wizard_reset => clock_wizard_reset,
+    fclk_clock_alive => fclk_clock_alive,
     hdmi_tx_clk_p => hdmi_tx_clk_p,
     hdmi_tx_clk_n => hdmi_tx_clk_n,
     hdmi_tx_data_p => hdmi_tx_data_p,
     hdmi_tx_data_n => hdmi_tx_data_n,
-    hdmi_clock_locked => hdmi_clock_locked,
-    ps_reset_asserted => ps_reset_asserted,
-    clock_wizard_reset => clock_wizard_reset,
-    fclk_clock_alive => fclk_clock_alive
+    button_i => button_i
   );
 -- INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 

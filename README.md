@@ -4,7 +4,7 @@ BEAT//SYNC is a four-lane rhythm game for the Digilent Zybo Z7-10. The intended 
 
 ## Current status
 
-Foundation stage only. The repository already contains an initial RTL/software scaffold, but it has not yet been demonstrated in simulation or on Zybo hardware. Gameplay implementation is paused until the architecture, interfaces, and chart format are reviewed.
+Video bring-up milestone verified (test pattern only); gameplay and chart loading remain scaffolding. The Zybo Z7-10 outputs the 1280×720 HDMI color-bar test pattern using the current diagnostic bitstream after fixing the active-low `aux_reset_in` tie-off and initializing PS7. Gameplay RTL, PS-to-PL chart loading, Vitis builds, audio output, and power-cycle persistence are not yet validated.
 
 The foundation deliverables are:
 
@@ -46,17 +46,14 @@ It currently accepts four-key osu!mania charts and emits BSYN v1 records. The li
 
 ## Validation status
 
-Milestone 2 now has repository sources and VHDL testbenches for the 1280×720
-raster and RGB test pattern. Run the behavioral checks with:
+- **Simulation:** Milestone 2 VHDL-2008 testbenches pass in Vivado 2026.1 XSim for the 1280×720 raster (`video_timing`) and RGB color-bar generator (`test_pattern`):
 
 ```text
 vivado -mode batch -source vivado/run_milestone2_sim.tcl
 ```
 
-The HDMI-only Zybo Z7-10 XDC is integrated, and Vivado 2026.1 synthesis
-completes successfully. AXI register/chart-memory integration remains
-pending; implementation timing and physical HDMI output have not been
-validated.
+- **Hardware (video test pattern only):** The HDMI-only Zybo Z7-10 XDC is integrated, Vivado 2026.1 synthesis/implementation completes, and the physical board displays the 1280×720 color-bar test pattern over HDMI after tying `aux_reset_in` high and initializing PS7. This validates the volatile diagnostic video path only.
+- **Not yet validated:** Gameplay RTL/simulation, AXI register and chart-memory integration, Vitis PS application build, audio output, and board behavior after a power cycle.
 
 ## Manual hardware work
 

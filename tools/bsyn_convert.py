@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert a four-key osu!mania beatmap into the fixed-size BSYN format."""
+"""Convert a four-key osu!mania beatmap into the fixed-size BSYN v1 format."""
 
 from __future__ import annotations
 
@@ -20,6 +20,38 @@ class Note:
     lane: int
     kind: int
     note_id: int
+
+
+@dataclass(frozen=True)
+class TimingPoint:
+    offset_ms: float
+    beat_length_ms: float
+    meter: int
+    uninherited: bool
+
+    @property
+    def bpm(self) -> float | None:
+        if not self.uninherited or self.beat_length_ms <= 0.0:
+            return None
+        return 60_000.0 / self.beat_length_ms
+
+
+@dataclass(frozen=True)
+class ParsedBeatmap:
+    notes: list[Note]
+    audio_name: str
+    duration_ms: int
+    timing_points: list[TimingPoint]
+    title: str = ""
+    artist: str = ""
+    version: str = ""
+
+    @property
+    def initial_bpm(self) -> float | None:
+        for tp in self.timing_points:
+            if tp.bpm is not None:
+                return tp.bpm
+        return None
 
 
 def _sections(text: str) -> dict[str, list[str]]:
@@ -45,7 +77,34 @@ def _key_values(lines: list[str]) -> dict[str, str]:
     return result
 
 
-def parse_osu(text: str) -> tuple[list[Note], str, int]:
+def parse_timing_points(text: str) -> list[TimingPoint]:
+    sections = _sections(text)
+    points: list[TimingPoint] = []
+    for raw in sections.get("TimingPoints", []):
+        fields = [part.strip() for part in raw.split(",")]
+        if len(fields) < 2:
+            raise ValueError(f"Malformed TimingPoints line: {raw}")
+        offset_ms = float(fields[0])
+        beat_length_ms = float(fields[1])
+        meter = int(fields[2]) if len(fields) >= 3 and fields[2] else 4
+        if len(fields) >= 7 and fields[6] != "":
+            uninherited = int(fields[6]) == 1
+        else:
+            uninherited = beat_length_ms > 0.0
+        if uninherited and beat_length_ms <= 0.0:
+            raise ValueError(f"Uninherited timing point must have positive beatLength: {raw}")
+        points.append(
+            TimingPoint(
+                offset_ms=offset_ms,
+                beat_length_ms=beat_length_ms,
+                meter=meter,
+                uninherited=uninherited,
+            )
+        )
+    return points
+
+
+def parse_beatmap(text: str) -> ParsedBeatmap:
     sections = _sections(text)
     general = _key_values(sections.get("General", []))
     metadata = _key_values(sections.get("Metadata", []))
@@ -56,10 +115,11 @@ def parse_osu(text: str) -> tuple[list[Note], str, int]:
     if float(difficulty.get("CircleSize", "0")) != 4.0:
         raise ValueError("Only four-key mania charts are supported (CircleSize: 4).")
 
-    del metadata  # Metadata is intentionally not encoded in the fixed header.
     audio_name = general.get("AudioFilename", "")
     if not audio_name:
         raise ValueError("[General] AudioFilename is required.")
+
+    timing_points = parse_timing_points(text)
 
     notes: list[Note] = []
     for note_id, raw in enumerate(sections.get("HitObjects", [])):
@@ -85,7 +145,20 @@ def parse_osu(text: str) -> tuple[list[Note], str, int]:
 
     notes.sort(key=lambda note: (note.start_ms, note.lane, note.end_ms, note.note_id))
     duration_ms = max((note.end_ms for note in notes), default=0)
-    return notes, audio_name, duration_ms
+    return ParsedBeatmap(
+        notes=notes,
+        audio_name=audio_name,
+        duration_ms=duration_ms,
+        timing_points=timing_points,
+        title=metadata.get("Title", ""),
+        artist=metadata.get("Artist", ""),
+        version=metadata.get("Version", ""),
+    )
+
+
+def parse_osu(text: str) -> tuple[list[Note], str, int]:
+    parsed = parse_beatmap(text)
+    return parsed.notes, parsed.audio_name, parsed.duration_ms
 
 
 def encode(notes: list[Note], audio_name: str, duration_ms: int, audio_rate_hz: int = 48_000) -> bytes:
@@ -112,9 +185,10 @@ def main() -> None:
     parser.add_argument("--audio-rate", type=int, default=48_000)
     args = parser.parse_args()
 
-    notes, audio_name, duration_ms = parse_osu(args.input.read_text(encoding="utf-8-sig"))
-    args.output.write_bytes(encode(notes, audio_name, duration_ms, args.audio_rate))
-    print(f"wrote {len(notes)} notes to {args.output} ({audio_name}, {duration_ms} ms)")
+    parsed = parse_beatmap(args.input.read_text(encoding="utf-8-sig"))
+    args.output.write_bytes(encode(parsed.notes, parsed.audio_name, parsed.duration_ms, args.audio_rate))
+    bpm_info = f", {parsed.initial_bpm:.1f} BPM" if parsed.initial_bpm is not None else ""
+    print(f"wrote {len(parsed.notes)} notes to {args.output} ({parsed.audio_name}, {parsed.duration_ms} ms{bpm_info})")
 
 
 if __name__ == "__main__":

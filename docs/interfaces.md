@@ -18,13 +18,13 @@ These entities are present in the current root `rtl/` scaffold:
 | Entity | Important ports | Current role | Status |
 | --- | --- | --- | --- |
 | `input_controller` | `button_i[3:0]`, `button_level_o[3:0]`, `press_o[3:0]`, `release_o[3:0]` | Synchronize, debounce, and edge-detect buttons | Existing prototype |
-| `song_clock` | `start_i`, `pause_i`, `stop_i`, `audio_sample_tick`, `sample_count_o[63:0]`, `time_us_o[63:0]` | Sample-driven song clock | Existing prototype; planned `game_timer` contract |
-| `hit_detector` | `song_time_ms_i[31:0]`, `note_valid_i[3:0]`, packed note times, `press_i[3:0]`, `judgment_o`, `lane_o[1:0]`, `valid_o` | Combinational judgment selection | Existing prototype |
-| `score_controller` | `judgment_i`, `judgment_valid_i`, `score_o[31:0]`, `combo_o[15:0]`, `max_combo_o[15:0]` | Score and combo accumulation | Existing prototype |
+| `song_clock` | `start_i`, `pause_i`, `stop_i`, `audio_sample_tick`, `sample_count_o[63:0]`, `time_us_o[63:0]`, `time_ms_o[31:0]` | Divider-free sample-driven song clock | Updated prototype |
+| `hit_detector` | `song_time_ms_i[31:0]`, `note_valid_i[3:0]`, packed note times, `press_i[3:0]`, `lane_judgments_o(0..3)`, `lane_valid_o[3:0]`, `any_valid_o` | Parallel 4-lane chord-safe judgment | Updated contract + sim TB |
+| `score_controller` | `lane_judgments_i(0..3)`, `lane_valid_i[3:0]`, `score_o[31:0]`, `combo_o[15:0]`, `max_combo_o[15:0]` | Deterministic lane 0..3 chord score/combo accumulation | Updated contract + sim TB |
 | `game_fsm` | `start_i`, `pause_i`, `resume_i`, `song_done_i`, `state_o[2:0]` | Menu/ready/playing/paused/results state | Existing prototype |
-| `note_controller` | chart note input, hit input, active note outputs | One active note per lane | Prototype limitation; not the final scheduler |
+| `note_controller` | chart note input, `hit_valid_i[3:0]`, `miss_valid_o[3:0]`, active note outputs | Parallel chord clearing + 1-cycle miss pulse (1 active note/lane) | Updated prototype; pooled scheduler pending |
 | `graphics_renderer` | pixel coordinates, active video, song time, packed active notes, `rgb_o[23:0]` | Direct RGB lane/note renderer | Existing prototype; no timing generator |
-| `beat_sync_core` | wrapper-like composition of the above | Wiring example | Not a complete PS/PL top level |
+| `beat_sync_core` | wrapper-like composition of the above + `lane_judgment_codes_o[11:0]`, `lane_judgment_valid_o[3:0]`, `song_time_ms_o[31:0]` | Wiring example | Not a complete PS/PL top level |
 
 The current core passes active notes into the hit detector and renderer from external ports. The planned chart reader/scheduler must replace those temporary ports after the contract is reviewed.
 
@@ -84,20 +84,17 @@ Movement is a pure time-to-geometry function and must not alter gameplay time or
 ### `hit_detector`
 
 ```text
-clk_i              : input, if the accepted event is registered
-rst_i              : input
-song_time_ms_i     : input
-active_note_i      : input active note set
-press_i[3:0]       : input one-cycle debounced press events
-release_i[3:0]     : input one-cycle release events for holds
-window generics    : perfect/great/good/miss thresholds in ms
-judgment_o         : output enum/code
-judgment_lane_o    : output unsigned(1 downto 0)
-judgment_note_id_o : output note identity or active-slot identity
-judgment_valid_o   : output one-cycle accepted judgment
+song_time_ms_i    : input  unsigned(31 downto 0)
+note_valid_i[3:0] : input  active note flags per lane
+note_time_ms_i    : input  unsigned(127 downto 0), 4x32-bit packed lane timestamps
+press_i[3:0]      : input  one-cycle debounced press events
+window generics   : PERFECT_WINDOW_MS (25), GREAT_WINDOW_MS (50), GOOD_WINDOW_MS (100), MISS_WINDOW_MS (150)
+lane_judgments_o  : output lane_judgments_t (4 parallel lane judgments)
+lane_valid_o[3:0] : output per-lane accepted hit/miss flags
+any_valid_o       : output '1' when any lane emits a judgment
 ```
 
-For simultaneous presses, arbitration order and whether multiple notes can be accepted in one clock must be explicitly tested. A miss must be emitted once, not every clock after the miss window.
+All four lanes are evaluated independently in parallel so 2-, 3-, and 4-note simultaneous chords never drop events. Presses outside `MISS_WINDOW_MS` are ignored (`J_NONE`, `lane_valid_o(lane) = '0'`). `score_controller` consumes all valid lanes in deterministic lane order `0..3` on the same clock edge, and `note_controller` clears all hit lanes simultaneously while emitting a one-cycle `miss_valid_o` pulse on note expiry.
 
 ### `score_manager`
 
@@ -115,18 +112,27 @@ The score formula and overflow behavior must be fixed before hardware validation
 
 ## PS-PL AXI4-Lite register map
 
-The addresses below match `software/include/beat_sync_regs.h`. The register block is planned; the generated base address must come from Vivado and must not be hardcoded in the repository.
+The addresses and bitfields below match `software/include/beat_sync_regs.h` and `software/src/bsyn_loader.c`. The generated base addresses (`XPAR_BEAT_SYNC_REGS_0_S00_AXI_BASEADDR` and `XPAR_BEAT_SYNC_CHART_BRAM_CTRL_S_AXI_BASEADDR`) must come from Vivado `xparameters.h` (or explicit build-time `BEAT_SYNC_REGS_BASE` / `BEAT_SYNC_BRAM_BASE` overrides) and must not be hardcoded in the repository.
 
 | Offset | Name | Access | Meaning |
 | ---: | --- | --- | --- |
-| `0x00` | `CONTROL` | W | bit 0 start, bit 1 pause, bit 2 stop; pulse semantics to be confirmed in RTL |
-| `0x04` | `STATUS` | R | game state, chart/load/error flags; bit allocation to be frozen with the AXI block |
+| `0x00` | `CONTROL` | W | bit 0 `START`, bit 1 `PAUSE`, bit 2 `STOP`, bit 3 `LOAD_BEGIN`, bit 4 `LOAD_COMMIT` |
+| `0x04` | `STATUS` | R | bits `[2:0]` `game_fsm` state, bit 3 `CHART_READY`, bit 4 `LOAD_BUSY`, bit 5 `LOAD_ERROR` |
 | `0x08` | `SONG_TIME_LO` | R | lower 32 bits of song time in microseconds |
 | `0x0C` | `SONG_TIME_HI` | R | upper 32 bits of song time in microseconds |
-| `0x10` | `CHART_COUNT` | RW during load | note count supplied by PS and reported after commit |
+| `0x10` | `CHART_COUNT` | RW during load | note count supplied by PS before `LOAD_COMMIT` |
 | `0x14` | `AUDIO_LEVEL` | R or optional | diagnostic/sample level; not required for gameplay correctness |
+| `0x18` | `SCORE` | R | live 32-bit gameplay score |
+| `0x1C` | `COMBO_INFO` | R | `[31:16]` max combo, `[15:0]` current combo |
 
-The status bit allocation, chart commit sequence, and optional interrupt register are intentionally unresolved until the custom AXI-Lite block is implemented and simulated. The first version may use polling only.
+### Chart load handshake (v1)
+
+1. PS validates the entire `.bsyn` buffer in memory (header, exact file length, IEEE CRC-32 over all record bytes, per-record lane/kind/timestamp invariants, sort order when `BSYN_FLAG_SORTED` is set, `duration_ms`, and `BSYN_FLAG_HAS_HOLDS`) before touching PL registers or BRAM.
+2. PS writes `CONTROL = STOP | LOAD_BEGIN`.
+3. PS copies `note_count` tightly packed 16-byte records (`4 x uint32_t` little-endian words each) to chart BRAM starting at byte offset `0`.
+4. PS writes `CHART_COUNT = header.note_count`, then `CONTROL = LOAD_COMMIT`.
+5. PS polls `STATUS` until `LOAD_BUSY == 0` and `CHART_READY == 1` (aborting without starting if `LOAD_ERROR == 1` or the poll limit expires).
+6. Only after PL confirms `CHART_READY == 1`, PS writes `CONTROL = START`.
 
 ## Chart BRAM interface
 

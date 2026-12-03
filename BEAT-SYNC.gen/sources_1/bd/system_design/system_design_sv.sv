@@ -96,6 +96,14 @@ module system_design_sv (
   (* X_INTERFACE_IGNORE = "true" *)
   inout wire FIXED_IO_ps_porb,
   (* X_INTERFACE_IGNORE = "true" *)
+  output wire hdmi_clock_locked,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire [0:0] ps_reset_asserted,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire [0:0] clock_wizard_reset,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire fclk_clock_alive,
+  (* X_INTERFACE_IGNORE = "true" *)
   output wire hdmi_tx_clk_p,
   (* X_INTERFACE_IGNORE = "true" *)
   output wire hdmi_tx_clk_n,
@@ -104,13 +112,7 @@ module system_design_sv (
   (* X_INTERFACE_IGNORE = "true" *)
   output wire [2:0] hdmi_tx_data_n,
   (* X_INTERFACE_IGNORE = "true" *)
-  output wire hdmi_clock_locked,
-  (* X_INTERFACE_IGNORE = "true" *)
-  output wire [0:0] ps_reset_asserted,
-  (* X_INTERFACE_IGNORE = "true" *)
-  output wire [0:0] clock_wizard_reset,
-  (* X_INTERFACE_IGNORE = "true" *)
-  output wire fclk_clock_alive
+  input wire [3:0] button_i
 );
 
   system_design inst (
@@ -135,14 +137,15 @@ module system_design_sv (
     .FIXED_IO_ps_srstb(FIXED_IO_ps_srstb),
     .FIXED_IO_ps_clk(FIXED_IO_ps_clk),
     .FIXED_IO_ps_porb(FIXED_IO_ps_porb),
+    .hdmi_clock_locked(hdmi_clock_locked),
+    .ps_reset_asserted(ps_reset_asserted),
+    .clock_wizard_reset(clock_wizard_reset),
+    .fclk_clock_alive(fclk_clock_alive),
     .hdmi_tx_clk_p(hdmi_tx_clk_p),
     .hdmi_tx_clk_n(hdmi_tx_clk_n),
     .hdmi_tx_data_p(hdmi_tx_data_p),
     .hdmi_tx_data_n(hdmi_tx_data_n),
-    .hdmi_clock_locked(hdmi_clock_locked),
-    .ps_reset_asserted(ps_reset_asserted),
-    .clock_wizard_reset(clock_wizard_reset),
-    .fclk_clock_alive(fclk_clock_alive)
+    .button_i(button_i)
   );
 
 endmodule

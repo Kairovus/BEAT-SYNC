@@ -966,7 +966,7 @@
         "SELECTEDSIMMODEL": [ { "value": "" } ],
         "SHAREDDIR": [ { "value": "../../ipshared" } ],
         "SWVERSION": [ { "value": "2026.1" } ],
-        "SYNTHESISFLOW": [ { "value": "OUT_OF_CONTEXT" } ]
+        "SYNTHESISFLOW": [ { "value": "GLOBAL" } ]
       }
     },
     "boundary": {
@@ -1268,9 +1268,12 @@
             "is_visible": [ { "value": "FALSE" } ],
             "processor_type": [ { "value": "ARM" } ]
           }
+        },
+        "microblaze": {
+          "address_space_refs": "Data"
         }
       }
     }
   },
-  "checksum": "3e86bdd8"
+  "checksum": "2b21072f"
 }

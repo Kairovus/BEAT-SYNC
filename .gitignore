@@ -4,12 +4,23 @@
 # Python virtual environment
 .venv/
 
-# Vivado generated files
+# Vivado / Vitis generated files
 *.cache/
 *.runs/
 *.sim/
 *.hw/
 *.ip_user_files/
+vitis_ws/
+*.xsa
+.Xil/
+xsim.dir/
+*.jou
+*.log
+*.pb
+*.str
+*.wdb
+webtalk*.jou
+webtalk*.log
 
 # Python cache
 __pycache__/
