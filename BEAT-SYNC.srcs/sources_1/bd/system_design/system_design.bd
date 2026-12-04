@@ -1,7 +1,7 @@
 {
   "design": {
     "design_info": {
-      "boundary_crc": "0x530CB7B0D7D02684",
+      "boundary_crc": "0xB8B09B1AFF9B5973",
       "device": "xc7z010clg400-1",
       "gen_directory": "../../../../BEAT-SYNC.gen/sources_1/bd/system_design",
       "name": "system_design",
@@ -294,6 +294,27 @@
         "direction": "I",
         "left": "3",
         "right": "0"
+      },
+      "ac_mclk": {
+        "direction": "O"
+      },
+      "ac_bclk": {
+        "direction": "O"
+      },
+      "ac_pblrc": {
+        "direction": "O"
+      },
+      "ac_pbdat": {
+        "direction": "O"
+      },
+      "ac_muten": {
+        "direction": "O"
+      },
+      "ac_scl": {
+        "direction": "IO"
+      },
+      "ac_sda": {
+        "direction": "IO"
       }
     },
     "components": {
@@ -2200,6 +2221,27 @@
           },
           "chart_ready_o": {
             "direction": "O"
+          },
+          "ac_mclk": {
+            "direction": "O"
+          },
+          "ac_bclk": {
+            "direction": "O"
+          },
+          "ac_pblrc": {
+            "direction": "O"
+          },
+          "ac_pbdat": {
+            "direction": "O"
+          },
+          "ac_muten": {
+            "direction": "O"
+          },
+          "ac_scl": {
+            "direction": "IO"
+          },
+          "ac_sda": {
+            "direction": "IO"
           }
         }
       },
@@ -2316,6 +2358,48 @@
       }
     },
     "nets": {
+      "Net": {
+        "ports": [
+          "ac_scl",
+          "beat_sync_core_0/ac_scl"
+        ]
+      },
+      "Net1": {
+        "ports": [
+          "ac_sda",
+          "beat_sync_core_0/ac_sda"
+        ]
+      },
+      "beat_sync_core_0_ac_bclk": {
+        "ports": [
+          "beat_sync_core_0/ac_bclk",
+          "ac_bclk"
+        ]
+      },
+      "beat_sync_core_0_ac_mclk": {
+        "ports": [
+          "beat_sync_core_0/ac_mclk",
+          "ac_mclk"
+        ]
+      },
+      "beat_sync_core_0_ac_muten": {
+        "ports": [
+          "beat_sync_core_0/ac_muten",
+          "ac_muten"
+        ]
+      },
+      "beat_sync_core_0_ac_pbdat": {
+        "ports": [
+          "beat_sync_core_0/ac_pbdat",
+          "ac_pbdat"
+        ]
+      },
+      "beat_sync_core_0_ac_pblrc": {
+        "ports": [
+          "beat_sync_core_0/ac_pblrc",
+          "ac_pblrc"
+        ]
+      },
       "beat_sync_core_0_active_video_o": {
         "ports": [
           "beat_sync_core_0/active_video_o",

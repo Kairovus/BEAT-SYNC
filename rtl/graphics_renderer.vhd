@@ -4,9 +4,10 @@ use ieee.numeric_std.all;
 use work.beat_sync_pkg.all;
 
 -- Timing-clean 1280x720 4-lane rhythm renderer for 74.25 MHz pixel clock.
--- Precomputes all 32 pooled note Y-coordinates once per frame (32 clocks during
--- VBLANK using a single shared multiplier), so active-video pixel generation
--- performs only 11-bit range comparisons (~4 ns critical path, zero per-pixel DSPs).
+-- Precomputes all 32 pooled note Y-coordinates and decimal BCD digits for SCORE
+-- (7 digits) and COMBO (4 digits) once per frame during VBLANK, so active-video
+-- pixel generation performs only fast bit-sliced comparisons and 5x7 font ROM
+-- lookups (~4 ns critical path, zero per-pixel DSPs or dividers).
 -- Outputs RBG-packed vid_pData by default for Digilent RGB2DVI v1.4.
 entity graphics_renderer is
   generic (
@@ -56,6 +57,42 @@ architecture rtl of graphics_renderer is
   type y_lane_arr_t is array (0 to NOTES_PER_LANE - 1) of unsigned(10 downto 0);
   type y_pool_arr_t is array (0 to NUM_LANES - 1) of y_lane_arr_t;
 
+  -- Compact glyph codes for 5x7 HUD font
+  constant G_SPACE : natural := 31;
+  constant G_DASH  : natural := 30;
+  constant G_0     : natural := 0;
+  constant G_1     : natural := 1;
+  constant G_2     : natural := 2;
+  constant G_3     : natural := 3;
+  constant G_4     : natural := 4;
+  constant G_5     : natural := 5;
+  constant G_6     : natural := 6;
+  constant G_7     : natural := 7;
+  constant G_8     : natural := 8;
+  constant G_9     : natural := 9;
+  constant G_A     : natural := 10;
+  constant G_B     : natural := 11;
+  constant G_C     : natural := 12;
+  constant G_D     : natural := 13;
+  constant G_E     : natural := 14;
+  constant G_F     : natural := 15;
+  constant G_G     : natural := 16;
+  constant G_I     : natural := 17;
+  constant G_J     : natural := 18;
+  constant G_L     : natural := 19;
+  constant G_M     : natural := 20;
+  constant G_N     : natural := 21;
+  constant G_O     : natural := 22;
+  constant G_P     : natural := 23;
+  constant G_R     : natural := 24;
+  constant G_S     : natural := 25;
+  constant G_T     : natural := 26;
+  constant G_U     : natural := 27;
+  constant G_Y     : natural := 28;
+
+  type bcd7_t is array (0 to 6) of unsigned(3 downto 0);
+  type bcd4_t is array (0 to 3) of unsigned(3 downto 0);
+
   function pack_pixel(
     r : std_logic_vector(7 downto 0);
     g : std_logic_vector(7 downto 0);
@@ -69,9 +106,252 @@ architecture rtl of graphics_renderer is
     end if;
   end function;
 
+  function font_row(code : natural; row : natural) return std_logic_vector is
+  begin
+    case code is
+      when G_0 =>
+        case row is
+          when 0 | 6 => return "01110";
+          when 1 | 5 => return "10001";
+          when 2     => return "10011";
+          when 3     => return "10101";
+          when 4     => return "11001";
+          when others => return "00000";
+        end case;
+      when G_1 =>
+        case row is
+          when 0 | 2 | 3 | 4 | 5 => return "00100";
+          when 1                 => return "01100";
+          when 6                 => return "01110";
+          when others            => return "00000";
+        end case;
+      when G_2 =>
+        case row is
+          when 0 => return "01110";
+          when 1 => return "10001";
+          when 2 => return "00001";
+          when 3 => return "00110";
+          when 4 => return "01000";
+          when 5 => return "10000";
+          when 6 => return "11111";
+          when others => return "00000";
+        end case;
+      when G_3 =>
+        case row is
+          when 0 | 6 => return "01110";
+          when 1 | 5 => return "10001";
+          when 2 | 4 => return "00001";
+          when 3     => return "00110";
+          when others => return "00000";
+        end case;
+      when G_4 =>
+        case row is
+          when 0     => return "00010";
+          when 1     => return "00110";
+          when 2     => return "01010";
+          when 3     => return "10010";
+          when 4     => return "11111";
+          when 5 | 6 => return "00010";
+          when others => return "00000";
+        end case;
+      when G_5 =>
+        case row is
+          when 0     => return "11111";
+          when 1     => return "10000";
+          when 2     => return "11110";
+          when 3 | 4 => return "00001";
+          when 5     => return "10001";
+          when 6     => return "01110";
+          when others => return "00000";
+        end case;
+      when G_6 =>
+        case row is
+          when 0 | 6     => return "01110";
+          when 1         => return "10000";
+          when 2         => return "11110";
+          when 3 | 4 | 5 => return "10001";
+          when others    => return "00000";
+        end case;
+      when G_7 =>
+        case row is
+          when 0         => return "11111";
+          when 1         => return "00001";
+          when 2         => return "00010";
+          when 3         => return "00100";
+          when 4 | 5 | 6 => return "01000";
+          when others    => return "00000";
+        end case;
+      when G_8 =>
+        case row is
+          when 0 | 3 | 6     => return "01110";
+          when 1 | 2 | 4 | 5 => return "10001";
+          when others        => return "00000";
+        end case;
+      when G_9 =>
+        case row is
+          when 0 | 6 => return "01110";
+          when 1 | 2 => return "10001";
+          when 3     => return "01111";
+          when 4 | 5 => return "00001";
+          when others => return "00000";
+        end case;
+      when G_A =>
+        case row is
+          when 0                 => return "01110";
+          when 3                 => return "11111";
+          when 1 | 2 | 4 | 5 | 6 => return "10001";
+          when others            => return "00000";
+        end case;
+      when G_B =>
+        case row is
+          when 0 | 3 | 6     => return "11110";
+          when 1 | 2 | 4 | 5 => return "10001";
+          when others        => return "00000";
+        end case;
+      when G_C =>
+        case row is
+          when 0 | 6     => return "01110";
+          when 1 | 5     => return "10001";
+          when 2 | 3 | 4 => return "10000";
+          when others    => return "00000";
+        end case;
+      when G_D =>
+        case row is
+          when 0 | 6     => return "11100";
+          when 1 | 5     => return "10010";
+          when 2 | 3 | 4 => return "10001";
+          when others    => return "00000";
+        end case;
+      when G_E =>
+        case row is
+          when 0 | 6     => return "11111";
+          when 3         => return "11110";
+          when 1 | 2 | 4 | 5 => return "10000";
+          when others    => return "00000";
+        end case;
+      when G_F =>
+        case row is
+          when 0             => return "11111";
+          when 3             => return "11110";
+          when 1 | 2 | 4 | 5 | 6 => return "10000";
+          when others        => return "00000";
+        end case;
+      when G_G =>
+        case row is
+          when 0 | 6 => return "01110";
+          when 1 | 4 | 5 => return "10001";
+          when 2     => return "10000";
+          when 3     => return "10111";
+          when others => return "00000";
+        end case;
+      when G_I =>
+        case row is
+          when 0 | 6         => return "01110";
+          when 1 | 2 | 3 | 4 | 5 => return "00100";
+          when others        => return "00000";
+        end case;
+      when G_J =>
+        case row is
+          when 0         => return "00111";
+          when 1 | 2 | 3 => return "00010";
+          when 4 | 5     => return "10010";
+          when 6         => return "01100";
+          when others    => return "00000";
+        end case;
+      when G_L =>
+        case row is
+          when 6 => return "11111";
+          when 0 | 1 | 2 | 3 | 4 | 5 => return "10000";
+          when others => return "00000";
+        end case;
+      when G_M =>
+        case row is
+          when 0 | 4 | 5 | 6 => return "10001";
+          when 1             => return "11011";
+          when 2 | 3         => return "10101";
+          when others        => return "00000";
+        end case;
+      when G_N =>
+        case row is
+          when 0 | 4 | 5 | 6 => return "10001";
+          when 1             => return "11001";
+          when 2             => return "10101";
+          when 3             => return "10011";
+          when others        => return "00000";
+        end case;
+      when G_O =>
+        case row is
+          when 0 | 6             => return "01110";
+          when 1 | 2 | 3 | 4 | 5 => return "10001";
+          when others            => return "00000";
+        end case;
+      when G_P =>
+        case row is
+          when 0 | 3     => return "11110";
+          when 1 | 2     => return "10001";
+          when 4 | 5 | 6 => return "10000";
+          when others    => return "00000";
+        end case;
+      when G_R =>
+        case row is
+          when 0 | 3 => return "11110";
+          when 1 | 2 | 6 => return "10001";
+          when 4     => return "10100";
+          when 5     => return "10010";
+          when others => return "00000";
+        end case;
+      when G_S =>
+        case row is
+          when 0     => return "01111";
+          when 1 | 2 => return "10000";
+          when 3     => return "01110";
+          when 4 | 5 => return "00001";
+          when 6     => return "11110";
+          when others => return "00000";
+        end case;
+      when G_T =>
+        case row is
+          when 0                 => return "11111";
+          when 1 | 2 | 3 | 4 | 5 | 6 => return "00100";
+          when others            => return "00000";
+        end case;
+      when G_U =>
+        case row is
+          when 6                 => return "01110";
+          when 0 | 1 | 2 | 3 | 4 | 5 => return "10001";
+          when others            => return "00000";
+        end case;
+      when G_Y =>
+        case row is
+          when 0 | 1     => return "10001";
+          when 2         => return "01010";
+          when 3 | 4 | 5 | 6 => return "00100";
+          when others    => return "00000";
+        end case;
+      when G_DASH =>
+        if row = 3 then
+          return "11111";
+        else
+          return "00000";
+        end if;
+      when others =>
+        return "00000";
+    end case;
+  end function;
+
+  function font_pixel(code : natural; col : natural; row : natural) return boolean is
+    variable bits : std_logic_vector(4 downto 0);
+  begin
+    if col > 4 or row > 6 then
+      return false;
+    end if;
+    bits := font_row(code, row);
+    return bits(4 - col) = '1';
+  end function;
+
   -- Precomputed per-frame note screen coordinates (2-stage pipeline, 33 clocks on VBLANK)
-  signal prep_active   : std_logic := '0';
-  signal prep_idx      : natural range 0 to (NUM_LANES * NOTES_PER_LANE) - 1 := 0;
+  signal prep_active       : std_logic := '0';
+  signal prep_idx          : natural range 0 to (NUM_LANES * NOTES_PER_LANE) - 1 := 0;
 
   -- Pipeline stage 1 registers (mux + 32-bit time deltas; stage 2 runs DSP48 + write)
   signal p1_en             : std_logic := '0';
@@ -86,18 +366,28 @@ architecture rtl of graphics_renderer is
   signal p1_end_past       : std_logic := '0';
   signal p1_end_delta      : unsigned(TRAVEL_SHIFT downto 0) := (others => '0');
 
-  signal note_head_vis : pool_valid_t := (others => (others => '0'));
-  signal note_hold_vis : pool_valid_t := (others => (others => '0'));
-  signal note_head_y   : y_pool_arr_t := (others => (others => (others => '0')));
-  signal note_tail_y   : y_pool_arr_t := (others => (others => (others => '0')));
-  signal note_bot_y    : y_pool_arr_t := (others => (others => (others => '0')));
+  signal note_head_vis     : pool_valid_t := (others => (others => '0'));
+  signal note_hold_vis     : pool_valid_t := (others => (others => '0'));
+  signal note_head_y       : y_pool_arr_t := (others => (others => (others => '0')));
+  signal note_tail_y       : y_pool_arr_t := (others => (others => (others => '0')));
+  signal note_bot_y        : y_pool_arr_t := (others => (others => (others => '0')));
+
+  -- Serial Double-Dabble BCD converter (24 clocks during VBLANK, zero dividers)
+  signal bcd_active        : std_logic := '0';
+  signal bcd_step          : natural range 0 to 23 := 0;
+  signal bcd_score_bin     : unsigned(23 downto 0) := (others => '0');
+  signal bcd_score_shift   : unsigned(27 downto 0) := (others => '0'); -- 7 x 4-bit BCD
+  signal bcd_combo_bin     : unsigned(15 downto 0) := (others => '0');
+  signal bcd_combo_shift   : unsigned(15 downto 0) := (others => '0'); -- 4 x 4-bit BCD
+  signal score_bcd         : bcd7_t := (others => (others => '0'));    -- index 0 = MSD (10^6)
+  signal combo_bcd         : bcd4_t := (others => (others => '0'));    -- index 0 = MSD (10^3)
 
   signal rgb_r    : std_logic_vector(23 downto 0) := (others => '0');
   signal hsync_r  : std_logic := '0';
   signal vsync_r  : std_logic := '0';
   signal active_r : std_logic := '0';
 begin
-  -- Stage A (VBLANK): 2-stage pipelined precompute of Y positions for all 32 slots.
+  -- Stage A (VBLANK): 2-stage pipelined precompute of Y positions + Double-Dabble BCD digits.
   prep_proc : process (clk_i)
     variable s0_lane    : natural range 0 to NUM_LANES - 1;
     variable s0_slot    : natural range 0 to NOTES_PER_LANE - 1;
@@ -110,6 +400,9 @@ begin
     variable head_y_i   : integer;
     variable tail_y_i   : integer;
     variable bot_y_i    : integer;
+    variable sc_bcd     : unsigned(27 downto 0);
+    variable cb_bcd     : unsigned(15 downto 0);
+    variable nib        : unsigned(3 downto 0);
   begin
     if rising_edge(clk_i) then
       if rst_i = '1' then
@@ -126,7 +419,68 @@ begin
         p1_end_delta     <= (others => '0');
         note_head_vis    <= (others => (others => '0'));
         note_hold_vis    <= (others => (others => '0'));
+        bcd_active       <= '0';
+        bcd_step         <= 0;
+        bcd_score_bin    <= (others => '0');
+        bcd_score_shift  <= (others => '0');
+        bcd_combo_bin    <= (others => '0');
+        bcd_combo_shift  <= (others => '0');
+        score_bcd        <= (others => (others => '0'));
+        combo_bcd        <= (others => (others => '0'));
       else
+        -- Serial Double-Dabble BCD conversion for SCORE (7 digits) & COMBO (4 digits)
+        if frame_update_i = '1' then
+          bcd_active      <= '1';
+          bcd_step        <= 0;
+          bcd_score_shift <= (others => '0');
+          bcd_combo_shift <= (others => '0');
+          if score_i > to_unsigned(9_999_999, 32) then
+            bcd_score_bin <= to_unsigned(9_999_999, 24);
+          else
+            bcd_score_bin <= score_i(23 downto 0);
+          end if;
+          if combo_i > to_unsigned(9_999, 16) then
+            bcd_combo_bin <= to_unsigned(9_999, 16);
+          else
+            bcd_combo_bin <= combo_i;
+          end if;
+        elsif bcd_active = '1' then
+          sc_bcd := bcd_score_shift;
+          for d in 0 to 6 loop
+            nib := sc_bcd(d * 4 + 3 downto d * 4);
+            if nib >= 5 then
+              sc_bcd(d * 4 + 3 downto d * 4) := nib + 3;
+            end if;
+          end loop;
+          sc_bcd := sc_bcd(26 downto 0) & bcd_score_bin(23 - bcd_step);
+          bcd_score_shift <= sc_bcd;
+
+          cb_bcd := bcd_combo_shift;
+          if bcd_step < 16 then
+            for d in 0 to 3 loop
+              nib := cb_bcd(d * 4 + 3 downto d * 4);
+              if nib >= 5 then
+                cb_bcd(d * 4 + 3 downto d * 4) := nib + 3;
+              end if;
+            end loop;
+            cb_bcd := cb_bcd(14 downto 0) & bcd_combo_bin(15 - bcd_step);
+            bcd_combo_shift <= cb_bcd;
+          end if;
+
+          if bcd_step = 23 then
+            bcd_active <= '0';
+            bcd_step   <= 0;
+            for d in 0 to 6 loop
+              score_bcd(6 - d) <= sc_bcd(d * 4 + 3 downto d * 4);
+            end loop;
+            for d in 0 to 3 loop
+              combo_bcd(3 - d) <= cb_bcd(d * 4 + 3 downto d * 4);
+            end loop;
+          else
+            bcd_step <= bcd_step + 1;
+          end if;
+        end if;
+
         -- Stage 1: mux selected slot + compute clamped 11-bit time deltas
         p1_en <= '0';
         if frame_update_i = '1' then
@@ -246,7 +600,7 @@ begin
     end if;
   end process;
 
-  -- Stage B (Active Video): Fast comparison-only pixel generator (zero multipliers).
+  -- Stage B (Active Video): Fast comparison-only pixel generator + bitmap text HUD.
   pixel_proc : process (clk_i)
     variable x_val      : natural;
     variable y_val      : natural;
@@ -263,6 +617,20 @@ begin
     variable combo_fill : natural;
     variable score_fill : natural;
     variable hud_x      : natural;
+    variable hud_xu     : unsigned(7 downto 0);
+    variable y_off      : unsigned(6 downto 0);
+    variable ch_idx     : natural range 0 to 15;
+    variable g_col      : natural range 0 to 7;
+    variable g_row      : natural range 0 to 7;
+    variable g_code     : natural range 0 to 31;
+    variable j_r        : std_logic_vector(7 downto 0);
+    variable j_g        : std_logic_vector(7 downto 0);
+    variable j_b        : std_logic_vector(7 downto 0);
+    variable st_r       : std_logic_vector(7 downto 0);
+    variable st_g       : std_logic_vector(7 downto 0);
+    variable st_b       : std_logic_vector(7 downto 0);
+    variable show_digit : boolean;
+    variable key_x_off  : unsigned(7 downto 0);
   begin
     if rising_edge(clk_i) then
       if rst_i = '1' then
@@ -332,6 +700,27 @@ begin
               end if;
             end if;
 
+            -- Subtle lane button indicator ("B0".."B3") below the judgment line
+            if y_val >= 636 and y_val < 664 and lane_x >= 48 and lane_x < 112 then
+              key_x_off := to_unsigned(lane_x - 48, 8);
+              y_off     := to_unsigned(y_val - 636, 7);
+              ch_idx    := to_integer(key_x_off(7 downto 5));
+              g_col     := to_integer(key_x_off(4 downto 2));
+              g_row     := to_integer(y_off(4 downto 2));
+              if ch_idx = 0 then
+                g_code := G_B;
+              else
+                g_code := lane_idx;
+              end if;
+              if font_pixel(g_code, g_col, g_row) then
+                if button_level_i(lane_idx) = '1' then
+                  red := x"38"; green := x"BD"; blue := x"F8";
+                else
+                  red := x"47"; green := x"55"; blue := x"69";
+                end if;
+              end if;
+            end if;
+
             hit_hold := false;
             hit_head := false;
             for slot in 0 to NOTES_PER_LANE - 1 loop
@@ -376,43 +765,297 @@ begin
             end if;
 
           elsif x_val >= HUD_X0 and x_val < HUD_X0 + HUD_W then
-            hud_x := x_val - HUD_X0;
+            hud_x  := x_val - HUD_X0;
+            hud_xu := to_unsigned(hud_x, 8);
 
-            if y_val >= 60 and y_val < 100 then
+            -- --------------------------------------------------------------
+            -- Card 1: STATUS (y = 48..111)
+            -- --------------------------------------------------------------
+            if y_val >= 48 and y_val < 112 then
+              red := x"11"; green := x"1B"; blue := x"2E";
               case game_state_i is
-                when STATE_READY   => red := x"38"; green := x"BD"; blue := x"F8";
-                when STATE_PLAYING => red := x"22"; green := x"C5"; blue := x"5E";
-                when STATE_PAUSED  => red := x"F5"; green := x"9E"; blue := x"0B";
-                when STATE_RESULTS => red := x"A8"; green := x"55"; blue := x"F7";
-                when others        => red := x"47"; green := x"55"; blue := x"69";
+                when STATE_READY   => st_r := x"38"; st_g := x"BD"; st_b := x"F8";
+                when STATE_PLAYING => st_r := x"22"; st_g := x"C5"; st_b := x"5E";
+                when STATE_PAUSED  => st_r := x"F5"; st_g := x"9E"; st_b := x"0B";
+                when STATE_RESULTS => st_r := x"A8"; st_g := x"55"; st_b := x"F7";
+                when others        => st_r := x"94"; st_g := x"A3"; st_b := x"B8";
               end case;
 
-            elsif y_val >= 130 and y_val < 170 then
-              case last_judgment_i is
-                when J_PERFECT => red := x"38"; green := x"BD"; blue := x"F8";
-                when J_GREAT   => red := x"4A"; green := x"DE"; blue := x"80";
-                when J_GOOD    => red := x"FA"; green := x"CC"; blue := x"15";
-                when J_MISS    => red := x"EF"; green := x"44"; blue := x"44";
-                when others    => red := x"1E"; green := x"29"; blue := x"3B";
-              end case;
-
-            elsif y_val >= 200 and y_val < 224 then
-              combo_fill := to_integer(combo_i(7 downto 0)) * 4;
-              if combo_i >= to_unsigned(64, 16) or combo_fill > HUD_W then
-                combo_fill := HUD_W;
+              if y_val < 52 then
+                red := st_r; green := st_g; blue := st_b;
+              elsif y_val >= 56 and y_val < 70 then
+                -- Small 2x label: "STATUS"
+                y_off  := to_unsigned(y_val - 56, 7);
+                ch_idx := to_integer(hud_xu(7 downto 4));
+                g_col  := to_integer(hud_xu(3 downto 1));
+                g_row  := to_integer(y_off(3 downto 1));
+                case ch_idx is
+                  when 1 => g_code := G_S;
+                  when 2 => g_code := G_T;
+                  when 3 => g_code := G_A;
+                  when 4 => g_code := G_T;
+                  when 5 => g_code := G_U;
+                  when 6 => g_code := G_S;
+                  when others => g_code := G_SPACE;
+                end case;
+                if font_pixel(g_code, g_col, g_row) then
+                  red := x"94"; green := x"A3"; blue := x"B8";
+                end if;
+              elsif y_val >= 76 and y_val < 104 then
+                -- Medium 4x state word: READY / PLAYING / PAUSED / RESULTS / MENU
+                y_off  := to_unsigned(y_val - 76, 7);
+                ch_idx := to_integer(hud_xu(7 downto 5));
+                g_col  := to_integer(hud_xu(4 downto 2));
+                g_row  := to_integer(y_off(4 downto 2));
+                g_code := G_SPACE;
+                case game_state_i is
+                  when STATE_READY =>
+                    case ch_idx is
+                      when 1 => g_code := G_R;
+                      when 2 => g_code := G_E;
+                      when 3 => g_code := G_A;
+                      when 4 => g_code := G_D;
+                      when 5 => g_code := G_Y;
+                      when others => g_code := G_SPACE;
+                    end case;
+                  when STATE_PLAYING =>
+                    case ch_idx is
+                      when 0 => g_code := G_P;
+                      when 1 => g_code := G_L;
+                      when 2 => g_code := G_A;
+                      when 3 => g_code := G_Y;
+                      when 4 => g_code := G_I;
+                      when 5 => g_code := G_N;
+                      when 6 => g_code := G_G;
+                      when others => g_code := G_SPACE;
+                    end case;
+                  when STATE_PAUSED =>
+                    case ch_idx is
+                      when 1 => g_code := G_P;
+                      when 2 => g_code := G_A;
+                      when 3 => g_code := G_U;
+                      when 4 => g_code := G_S;
+                      when 5 => g_code := G_E;
+                      when 6 => g_code := G_D;
+                      when others => g_code := G_SPACE;
+                    end case;
+                  when STATE_RESULTS =>
+                    case ch_idx is
+                      when 0 => g_code := G_R;
+                      when 1 => g_code := G_E;
+                      when 2 => g_code := G_S;
+                      when 3 => g_code := G_U;
+                      when 4 => g_code := G_L;
+                      when 5 => g_code := G_T;
+                      when 6 => g_code := G_S;
+                      when others => g_code := G_SPACE;
+                    end case;
+                  when others =>
+                    case ch_idx is
+                      when 2 => g_code := G_M;
+                      when 3 => g_code := G_E;
+                      when 4 => g_code := G_N;
+                      when 5 => g_code := G_U;
+                      when others => g_code := G_SPACE;
+                    end case;
+                end case;
+                if font_pixel(g_code, g_col, g_row) then
+                  red := st_r; green := st_g; blue := st_b;
+                end if;
               end if;
-              if hud_x < combo_fill then
-                red := x"38"; green := x"BD"; blue := x"F8";
-              else
-                red := x"1E"; green := x"29"; blue := x"3B";
-              end if;
 
-            elsif y_val >= 250 and y_val < 274 then
-              score_fill := to_integer(score_i(15 downto 8));
-              if hud_x < score_fill then
+            -- --------------------------------------------------------------
+            -- Card 2: SCORE (y = 136..247) - 7-digit decimal score + bar
+            -- --------------------------------------------------------------
+            elsif y_val >= 136 and y_val < 248 then
+              red := x"11"; green := x"1B"; blue := x"2E";
+              if y_val < 140 then
                 red := x"A8"; green := x"55"; blue := x"F7";
-              else
-                red := x"1E"; green := x"29"; blue := x"3B";
+              elsif y_val >= 148 and y_val < 162 then
+                -- Small 2x label: "SCORE"
+                y_off  := to_unsigned(y_val - 148, 7);
+                ch_idx := to_integer(hud_xu(7 downto 4));
+                g_col  := to_integer(hud_xu(3 downto 1));
+                g_row  := to_integer(y_off(3 downto 1));
+                case ch_idx is
+                  when 1 => g_code := G_S;
+                  when 2 => g_code := G_C;
+                  when 3 => g_code := G_O;
+                  when 4 => g_code := G_R;
+                  when 5 => g_code := G_E;
+                  when others => g_code := G_SPACE;
+                end case;
+                if font_pixel(g_code, g_col, g_row) then
+                  red := x"C0"; green := x"84"; blue := x"FC";
+                end if;
+              elsif y_val >= 172 and y_val < 200 then
+                -- Medium 4x 7-digit decimal score (chars 0..6 -> 7 digits, zero-padded)
+                y_off  := to_unsigned(y_val - 172, 7);
+                ch_idx := to_integer(hud_xu(7 downto 5));
+                g_col  := to_integer(hud_xu(4 downto 2));
+                g_row  := to_integer(y_off(4 downto 2));
+                if ch_idx <= 6 then
+                  g_code := to_integer(score_bcd(ch_idx));
+                else
+                  g_code := G_SPACE;
+                end if;
+                if font_pixel(g_code, g_col, g_row) then
+                  red := x"F8"; green := x"FA"; blue := x"FC";
+                end if;
+              elsif y_val >= 216 and y_val < 234 then
+                score_fill := to_integer(score_i(15 downto 8));
+                if hud_x < score_fill then
+                  red := x"A8"; green := x"55"; blue := x"F7";
+                else
+                  red := x"1E"; green := x"29"; blue := x"3B";
+                end if;
+              end if;
+
+            -- --------------------------------------------------------------
+            -- Card 3: COMBO (y = 272..431) - BIG 8x 4-digit decimal combo + bar
+            -- --------------------------------------------------------------
+            elsif y_val >= 272 and y_val < 432 then
+              red := x"11"; green := x"1B"; blue := x"2E";
+              if y_val < 276 then
+                red := x"38"; green := x"BD"; blue := x"F8";
+              elsif y_val >= 284 and y_val < 298 then
+                -- Small 2x label: "COMBO"
+                y_off  := to_unsigned(y_val - 284, 7);
+                ch_idx := to_integer(hud_xu(7 downto 4));
+                g_col  := to_integer(hud_xu(3 downto 1));
+                g_row  := to_integer(y_off(3 downto 1));
+                case ch_idx is
+                  when 1 => g_code := G_C;
+                  when 2 => g_code := G_O;
+                  when 3 => g_code := G_M;
+                  when 4 => g_code := G_B;
+                  when 5 => g_code := G_O;
+                  when others => g_code := G_SPACE;
+                end case;
+                if font_pixel(g_code, g_col, g_row) then
+                  red := x"7D"; green := x"D3"; blue := x"FC";
+                end if;
+              elsif y_val >= 316 and y_val < 372 then
+                -- Large 8x 4-digit decimal combo (leading zeros suppressed except ones digit)
+                y_off  := to_unsigned(y_val - 316, 7);
+                ch_idx := to_integer(hud_xu(7 downto 6));
+                g_col  := to_integer(hud_xu(5 downto 3));
+                g_row  := to_integer(y_off(5 downto 3));
+                show_digit := false;
+                if ch_idx = 3 then
+                  show_digit := true;
+                elsif ch_idx = 2 and (combo_bcd(0) /= 0 or combo_bcd(1) /= 0 or combo_bcd(2) /= 0) then
+                  show_digit := true;
+                elsif ch_idx = 1 and (combo_bcd(0) /= 0 or combo_bcd(1) /= 0) then
+                  show_digit := true;
+                elsif ch_idx = 0 and combo_bcd(0) /= 0 then
+                  show_digit := true;
+                end if;
+                if show_digit then
+                  g_code := to_integer(combo_bcd(ch_idx));
+                else
+                  g_code := G_SPACE;
+                end if;
+                if font_pixel(g_code, g_col, g_row) then
+                  red := x"38"; green := x"BD"; blue := x"F8";
+                end if;
+              elsif y_val >= 396 and y_val < 414 then
+                combo_fill := to_integer(combo_i(7 downto 0)) * 4;
+                if combo_i >= to_unsigned(64, 16) or combo_fill > HUD_W then
+                  combo_fill := HUD_W;
+                end if;
+                if hud_x < combo_fill then
+                  red := x"38"; green := x"BD"; blue := x"F8";
+                else
+                  red := x"1E"; green := x"29"; blue := x"3B";
+                end if;
+              end if;
+
+            -- --------------------------------------------------------------
+            -- Card 4: JUDGMENT (y = 456..559) - PERFECT / GREAT / GOOD / MISS
+            -- --------------------------------------------------------------
+            elsif y_val >= 456 and y_val < 560 then
+              red := x"11"; green := x"1B"; blue := x"2E";
+              case last_judgment_i is
+                when J_PERFECT => j_r := x"38"; j_g := x"BD"; j_b := x"F8";
+                when J_GREAT   => j_r := x"4A"; j_g := x"DE"; j_b := x"80";
+                when J_GOOD    => j_r := x"FA"; j_g := x"CC"; j_b := x"15";
+                when J_MISS    => j_r := x"EF"; j_g := x"44"; j_b := x"44";
+                when others    => j_r := x"47"; j_g := x"55"; j_b := x"69";
+              end case;
+
+              if y_val < 460 then
+                red := j_r; green := j_g; blue := j_b;
+              elsif y_val >= 468 and y_val < 482 then
+                -- Small 2x label: "JUDGE"
+                y_off  := to_unsigned(y_val - 468, 7);
+                ch_idx := to_integer(hud_xu(7 downto 4));
+                g_col  := to_integer(hud_xu(3 downto 1));
+                g_row  := to_integer(y_off(3 downto 1));
+                case ch_idx is
+                  when 1 => g_code := G_J;
+                  when 2 => g_code := G_U;
+                  when 3 => g_code := G_D;
+                  when 4 => g_code := G_G;
+                  when 5 => g_code := G_E;
+                  when others => g_code := G_SPACE;
+                end case;
+                if font_pixel(g_code, g_col, g_row) then
+                  red := x"94"; green := x"A3"; blue := x"B8";
+                end if;
+              elsif y_val >= 500 and y_val < 528 then
+                -- Medium 4x judgment text
+                y_off  := to_unsigned(y_val - 500, 7);
+                ch_idx := to_integer(hud_xu(7 downto 5));
+                g_col  := to_integer(hud_xu(4 downto 2));
+                g_row  := to_integer(y_off(4 downto 2));
+                g_code := G_SPACE;
+                case last_judgment_i is
+                  when J_PERFECT =>
+                    case ch_idx is
+                      when 0 => g_code := G_P;
+                      when 1 => g_code := G_E;
+                      when 2 => g_code := G_R;
+                      when 3 => g_code := G_F;
+                      when 4 => g_code := G_E;
+                      when 5 => g_code := G_C;
+                      when 6 => g_code := G_T;
+                      when others => g_code := G_SPACE;
+                    end case;
+                  when J_GREAT =>
+                    case ch_idx is
+                      when 1 => g_code := G_G;
+                      when 2 => g_code := G_R;
+                      when 3 => g_code := G_E;
+                      when 4 => g_code := G_A;
+                      when 5 => g_code := G_T;
+                      when others => g_code := G_SPACE;
+                    end case;
+                  when J_GOOD =>
+                    case ch_idx is
+                      when 2 => g_code := G_G;
+                      when 3 => g_code := G_O;
+                      when 4 => g_code := G_O;
+                      when 5 => g_code := G_D;
+                      when others => g_code := G_SPACE;
+                    end case;
+                  when J_MISS =>
+                    case ch_idx is
+                      when 2 => g_code := G_M;
+                      when 3 => g_code := G_I;
+                      when 4 => g_code := G_S;
+                      when 5 => g_code := G_S;
+                      when others => g_code := G_SPACE;
+                    end case;
+                  when others =>
+                    case ch_idx is
+                      when 2 | 3 | 4 => g_code := G_DASH;
+                      when others    => g_code := G_SPACE;
+                    end case;
+                end case;
+                if font_pixel(g_code, g_col, g_row) then
+                  red := j_r; green := j_g; blue := j_b;
+                end if;
               end if;
             end if;
           end if;

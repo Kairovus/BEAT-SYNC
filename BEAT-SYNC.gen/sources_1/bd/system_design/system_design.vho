@@ -82,7 +82,14 @@ COMPONENT system_design
     hdmi_tx_clk_n : OUT STD_LOGIC;
     hdmi_tx_data_p : OUT STD_LOGIC_VECTOR(2 DOWNTO 0);
     hdmi_tx_data_n : OUT STD_LOGIC_VECTOR(2 DOWNTO 0);
-    button_i : IN STD_LOGIC_VECTOR(3 DOWNTO 0)
+    button_i : IN STD_LOGIC_VECTOR(3 DOWNTO 0);
+    ac_mclk : OUT STD_LOGIC;
+    ac_bclk : OUT STD_LOGIC;
+    ac_pblrc : OUT STD_LOGIC;
+    ac_pbdat : OUT STD_LOGIC;
+    ac_muten : OUT STD_LOGIC;
+    ac_scl : INOUT STD_LOGIC;
+    ac_sda : INOUT STD_LOGIC
   );
 END COMPONENT;
 -- COMP_TAG_END ------  End cut for COMPONENT Declaration  ------
@@ -122,7 +129,14 @@ your_instance_name : system_design
     hdmi_tx_clk_n => hdmi_tx_clk_n,
     hdmi_tx_data_p => hdmi_tx_data_p,
     hdmi_tx_data_n => hdmi_tx_data_n,
-    button_i => button_i
+    button_i => button_i,
+    ac_mclk => ac_mclk,
+    ac_bclk => ac_bclk,
+    ac_pblrc => ac_pblrc,
+    ac_pbdat => ac_pbdat,
+    ac_muten => ac_muten,
+    ac_scl => ac_scl,
+    ac_sda => ac_sda
   );
 -- INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 

@@ -2,8 +2,8 @@
 //Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 //--------------------------------------------------------------------------------
 //Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
-//Date        : Thu Dec  3 14:52:45 2026
-//Host        : IPHONE-12 running 64-bit major release  (build 9200)
+//Date        : Fri Dec  4 14:32:12 2026
+//Host        : LAPTOP-Bahari running 64-bit major release  (build 9200)
 //Command     : generate_target system_design.bd
 //Design      : system_design
 //Purpose     : IP block netlist
@@ -33,6 +33,13 @@ module system_design
     FIXED_IO_ps_clk,
     FIXED_IO_ps_porb,
     FIXED_IO_ps_srstb,
+    ac_bclk,
+    ac_mclk,
+    ac_muten,
+    ac_pbdat,
+    ac_pblrc,
+    ac_scl,
+    ac_sda,
     button_i,
     clock_wizard_reset,
     fclk_clock_alive,
@@ -63,6 +70,13 @@ module system_design
   (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_CLK" *) inout FIXED_IO_ps_clk;
   (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_PORB" *) inout FIXED_IO_ps_porb;
   (* X_INTERFACE_INFO = "xilinx.com:display_processing_system7:fixedio:1.0 FIXED_IO PS_SRSTB" *) inout FIXED_IO_ps_srstb;
+  output ac_bclk;
+  output ac_mclk;
+  output ac_muten;
+  output ac_pbdat;
+  output ac_pblrc;
+  inout ac_scl;
+  inout ac_sda;
   input [3:0]button_i;
   output [0:0]clock_wizard_reset;
   output fclk_clock_alive;
@@ -94,6 +108,13 @@ module system_design
   wire FIXED_IO_ps_clk;
   wire FIXED_IO_ps_porb;
   wire FIXED_IO_ps_srstb;
+  wire ac_bclk;
+  wire ac_mclk;
+  wire ac_muten;
+  wire ac_pbdat;
+  wire ac_pblrc;
+  wire ac_scl;
+  wire ac_sda;
   wire [15:0]axi_bram_ctrl_0_BRAM_PORTA_ADDR;
   wire axi_bram_ctrl_0_BRAM_PORTA_CLK;
   wire [31:0]axi_bram_ctrl_0_BRAM_PORTA_DIN;
@@ -353,7 +374,14 @@ module system_design
         .aclk(processing_system7_0_FCLK_CLK0),
         .aresetn(rst_axi_interconnect_aresetn));
   system_design_beat_sync_core_0_0 beat_sync_core_0
-       (.active_video_i(video_timing_0_active_o),
+       (.ac_bclk(ac_bclk),
+        .ac_mclk(ac_mclk),
+        .ac_muten(ac_muten),
+        .ac_pbdat(ac_pbdat),
+        .ac_pblrc(ac_pblrc),
+        .ac_scl(ac_scl),
+        .ac_sda(ac_sda),
+        .active_video_i(video_timing_0_active_o),
         .active_video_o(beat_sync_core_0_active_video_o),
         .bram_addr(beat_sync_core_0_BRAM_CHART_ADDR),
         .bram_clk(beat_sync_core_0_BRAM_CHART_CLK),

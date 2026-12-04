@@ -94,7 +94,14 @@ module system_design_beat_sync_core_0_0 (
   vsync_o,
   active_video_o,
   game_state_o,
-  chart_ready_o
+  chart_ready_o,
+  ac_mclk,
+  ac_bclk,
+  ac_pblrc,
+  ac_pbdat,
+  ac_muten,
+  ac_scl,
+  ac_sda
 );
 
 (* X_INTERFACE_INFO = "xilinx.com:signal:clock:1.0 s_axi_aclk CLK" *)
@@ -178,6 +185,13 @@ output wire vsync_o;
 output wire active_video_o;
 output wire [2 : 0] game_state_o;
 output wire chart_ready_o;
+output wire ac_mclk;
+output wire ac_bclk;
+output wire ac_pblrc;
+output wire ac_pbdat;
+output wire ac_muten;
+inout wire ac_scl;
+inout wire ac_sda;
 
   beat_sync_bd_wrapper #(
     .CLK_HZ(50000000),
@@ -223,6 +237,13 @@ output wire chart_ready_o;
     .vsync_o(vsync_o),
     .active_video_o(active_video_o),
     .game_state_o(game_state_o),
-    .chart_ready_o(chart_ready_o)
+    .chart_ready_o(chart_ready_o),
+    .ac_mclk(ac_mclk),
+    .ac_bclk(ac_bclk),
+    .ac_pblrc(ac_pblrc),
+    .ac_pbdat(ac_pbdat),
+    .ac_muten(ac_muten),
+    .ac_scl(ac_scl),
+    .ac_sda(ac_sda)
   );
 endmodule

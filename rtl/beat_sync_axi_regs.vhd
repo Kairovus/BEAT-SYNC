@@ -12,6 +12,8 @@ use work.beat_sync_pkg.all;
 --   0x14 AUDIO_LEVEL  (R):       diagnostic audio level
 --   0x18 SCORE        (R):       live 32-bit score
 --   0x1C COMBO_INFO   (R):       [31:16] max_combo, [15:0] combo
+--   0x20 AUDIO_FIFO_DATA   (W):  packed stereo 16-bit PCM ([31:16]=R, [15:0]=L)
+--   0x24 AUDIO_FIFO_STATUS (R):  [15:0] count, [16] full, [17] empty, [18] init_done, [19] init_err
 entity beat_sync_axi_regs is
   generic (
     C_S_AXI_ADDR_WIDTH : positive := 6;
@@ -48,9 +50,10 @@ entity beat_sync_axi_regs is
     load_busy_i    : in  std_logic;
     song_time_us_i : in  unsigned(63 downto 0);
     audio_level_i  : in  std_logic_vector(31 downto 0);
-    score_i        : in  unsigned(31 downto 0);
-    combo_i        : in  unsigned(15 downto 0);
-    max_combo_i    : in  unsigned(15 downto 0);
+    score_i             : in  unsigned(31 downto 0);
+    combo_i             : in  unsigned(15 downto 0);
+    max_combo_i         : in  unsigned(15 downto 0);
+    audio_fifo_status_i : in  std_logic_vector(31 downto 0) := (others => '0');
 
     -- Control outputs to PL core
     start_pulse_o       : out std_logic;
@@ -59,7 +62,9 @@ entity beat_sync_axi_regs is
     load_begin_pulse_o  : out std_logic;
     load_commit_pulse_o : out std_logic;
     chart_ready_o       : out std_logic;
-    chart_count_o       : out unsigned(31 downto 0)
+    chart_count_o       : out unsigned(31 downto 0);
+    audio_fifo_wr_en_o  : out std_logic;
+    audio_fifo_wdata_o  : out std_logic_vector(31 downto 0)
   );
 end entity;
 
@@ -84,6 +89,8 @@ architecture rtl of beat_sync_axi_regs is
   signal stop_pulse_r        : std_logic := '0';
   signal load_begin_pulse_r  : std_logic := '0';
   signal load_commit_pulse_r : std_logic := '0';
+  signal audio_fifo_wr_en_r  : std_logic := '0';
+  signal audio_fifo_wdata_r  : std_logic_vector(31 downto 0) := (others => '0');
 
   signal awready_s : std_logic;
   signal wready_s  : std_logic;
@@ -133,6 +140,8 @@ begin
         stop_pulse_r        <= '0';
         load_begin_pulse_r  <= '0';
         load_commit_pulse_r <= '0';
+        audio_fifo_wr_en_r  <= '0';
+        audio_fifo_wdata_r  <= (others => '0');
       else
         -- Default one-cycle control pulses low.
         start_pulse_r       <= '0';
@@ -140,6 +149,7 @@ begin
         stop_pulse_r        <= '0';
         load_begin_pulse_r  <= '0';
         load_commit_pulse_r <= '0';
+        audio_fifo_wr_en_r  <= '0';
 
         -- Write response handshake completion.
         if bvalid_r = '1' and s_axi_bready = '1' then
@@ -207,6 +217,10 @@ begin
               end loop;
               chart_count_r <= unsigned(masked_count);
 
+            when 8 => -- 0x20 AUDIO_FIFO_DATA
+              audio_fifo_wr_en_r <= '1';
+              audio_fifo_wdata_r <= wr_data;
+
             when others =>
               null;
           end case;
@@ -246,6 +260,8 @@ begin
               rdata_r <= std_logic_vector(score_i);
             when 7 => -- 0x1C COMBO_INFO
               rdata_r <= std_logic_vector(max_combo_i) & std_logic_vector(combo_i);
+            when 9 => -- 0x24 AUDIO_FIFO_STATUS
+              rdata_r <= audio_fifo_status_i;
             when others =>
               rdata_r <= (others => '0');
           end case;
@@ -262,4 +278,6 @@ begin
   load_commit_pulse_o <= load_commit_pulse_r;
   chart_ready_o       <= chart_ready_r;
   chart_count_o       <= chart_count_r;
+  audio_fifo_wr_en_o  <= audio_fifo_wr_en_r;
+  audio_fifo_wdata_o  <= audio_fifo_wdata_r;
 end architecture;

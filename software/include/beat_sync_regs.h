@@ -10,6 +10,16 @@
 #define BEAT_SYNC_AUDIO_LEVEL         0x14u
 #define BEAT_SYNC_SCORE               0x18u
 #define BEAT_SYNC_COMBO_INFO          0x1Cu
+#define BEAT_SYNC_AUDIO_FIFO_DATA     0x20u
+#define BEAT_SYNC_AUDIO_FIFO_STATUS   0x24u
+
+/* AUDIO_FIFO_STATUS read-only bitfields. */
+#define BEAT_SYNC_AUDIO_COUNT_MASK    0x0000FFFFu
+#define BEAT_SYNC_AUDIO_FULL          (1u << 16)
+#define BEAT_SYNC_AUDIO_EMPTY         (1u << 17)
+#define BEAT_SYNC_AUDIO_INIT_DONE     (1u << 18)
+#define BEAT_SYNC_AUDIO_INIT_ERR      (1u << 19)
+#define BEAT_SYNC_AUDIO_FIFO_DEPTH    1024u
 
 /* CONTROL register write-pulse bits. */
 #define BEAT_SYNC_CONTROL_START       (1u << 0)

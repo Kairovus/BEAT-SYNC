@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
-<EDKSYSTEM EDWVERSION="1.2" TIMESTAMP="Thu Dec  3 14:52:47 2026" VIVADOVERSION="2026.1">
+<EDKSYSTEM EDWVERSION="1.2" TIMESTAMP="Fri Dec  4 14:32:14 2026" VIVADOVERSION="2026.1">
 
   <SYSTEMINFO ARCH="zynq" BOARD="digilentinc.com:zybo-z7-10:part0:1.2" DEVICE="7z010" NAME="system_design" PACKAGE="clg400" SPEEDGRADE="-1"/>
 
@@ -107,6 +107,41 @@
     <PORT DIR="IO" NAME="FIXED_IO_ps_srstb" SIGIS="undef" SIGNAME="processing_system7_0_PS_SRSTB">
       <CONNECTIONS>
         <CONNECTION INSTANCE="processing_system7_0" PORT="PS_SRSTB"/>
+      </CONNECTIONS>
+    </PORT>
+    <PORT DIR="O" NAME="ac_bclk" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_bclk">
+      <CONNECTIONS>
+        <CONNECTION INSTANCE="beat_sync_core_0" PORT="ac_bclk"/>
+      </CONNECTIONS>
+    </PORT>
+    <PORT DIR="O" NAME="ac_mclk" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_mclk">
+      <CONNECTIONS>
+        <CONNECTION INSTANCE="beat_sync_core_0" PORT="ac_mclk"/>
+      </CONNECTIONS>
+    </PORT>
+    <PORT DIR="O" NAME="ac_muten" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_muten">
+      <CONNECTIONS>
+        <CONNECTION INSTANCE="beat_sync_core_0" PORT="ac_muten"/>
+      </CONNECTIONS>
+    </PORT>
+    <PORT DIR="O" NAME="ac_pbdat" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_pbdat">
+      <CONNECTIONS>
+        <CONNECTION INSTANCE="beat_sync_core_0" PORT="ac_pbdat"/>
+      </CONNECTIONS>
+    </PORT>
+    <PORT DIR="O" NAME="ac_pblrc" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_pblrc">
+      <CONNECTIONS>
+        <CONNECTION INSTANCE="beat_sync_core_0" PORT="ac_pblrc"/>
+      </CONNECTIONS>
+    </PORT>
+    <PORT DIR="IO" NAME="ac_scl" SIGIS="undef" SIGNAME="External_Ports_ac_scl">
+      <CONNECTIONS>
+        <CONNECTION INSTANCE="beat_sync_core_0" PORT="ac_scl"/>
+      </CONNECTIONS>
+    </PORT>
+    <PORT DIR="IO" NAME="ac_sda" SIGIS="undef" SIGNAME="External_Ports_ac_sda">
+      <CONNECTIONS>
+        <CONNECTION INSTANCE="beat_sync_core_0" PORT="ac_sda"/>
       </CONNECTIONS>
     </PORT>
     <PORT DIR="I" LEFT="3" NAME="button_i" RIGHT="0" SIGIS="undef" SIGNAME="External_Ports_button_i">
@@ -1504,6 +1539,41 @@
         <PARAMETER NAME="C_HIGHADDR" VALUE="0x40000FFF"/>
       </PARAMETERS>
       <PORTS>
+        <PORT DIR="O" NAME="ac_bclk" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_bclk">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="External_Ports" PORT="ac_bclk"/>
+          </CONNECTIONS>
+        </PORT>
+        <PORT DIR="O" NAME="ac_mclk" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_mclk">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="External_Ports" PORT="ac_mclk"/>
+          </CONNECTIONS>
+        </PORT>
+        <PORT DIR="O" NAME="ac_muten" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_muten">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="External_Ports" PORT="ac_muten"/>
+          </CONNECTIONS>
+        </PORT>
+        <PORT DIR="O" NAME="ac_pbdat" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_pbdat">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="External_Ports" PORT="ac_pbdat"/>
+          </CONNECTIONS>
+        </PORT>
+        <PORT DIR="O" NAME="ac_pblrc" SIGIS="undef" SIGNAME="beat_sync_core_0_ac_pblrc">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="External_Ports" PORT="ac_pblrc"/>
+          </CONNECTIONS>
+        </PORT>
+        <PORT DIR="IO" NAME="ac_scl" SIGIS="undef" SIGNAME="External_Ports_ac_scl">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="External_Ports" PORT="ac_scl"/>
+          </CONNECTIONS>
+        </PORT>
+        <PORT DIR="IO" NAME="ac_sda" SIGIS="undef" SIGNAME="External_Ports_ac_sda">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="External_Ports" PORT="ac_sda"/>
+          </CONNECTIONS>
+        </PORT>
         <PORT DIR="I" NAME="active_video_i" SIGIS="undef" SIGNAME="video_timing_0_active_o">
           <CONNECTIONS>
             <CONNECTION INSTANCE="video_timing_0" PORT="active_o"/>

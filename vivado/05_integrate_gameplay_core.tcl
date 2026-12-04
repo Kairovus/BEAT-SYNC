@@ -6,10 +6,11 @@ set bd_file [file join $repo_root BEAT-SYNC.srcs sources_1 bd system_design syst
 set hdmi_xdc [file join $repo_root hardware constraints zybo_z7_10_hdmi.xdc]
 set debug_xdc [file join $repo_root hardware constraints hdmi_clock_debug.xdc]
 set btn_xdc [file join $repo_root hardware constraints zybo_z7_10_buttons.xdc]
+set audio_xdc [file join $repo_root hardware constraints zybo_z7_10_audio.xdc]
 set cdc_xdc [file join $repo_root hardware constraints beat_sync_cdc.xdc]
 set xsa_out [file join $repo_root BEAT-SYNC.xsa]
 
-foreach required_path [list $project_file $bd_file $hdmi_xdc $debug_xdc $btn_xdc $cdc_xdc] {
+foreach required_path [list $project_file $bd_file $hdmi_xdc $debug_xdc $btn_xdc $audio_xdc $cdc_xdc] {
     if {![file exists $required_path]} {
         error "Required integration input not found: $required_path"
     }
@@ -192,12 +193,28 @@ ensure_pin_net [get_bd_pins beat_sync_core_0/hsync_o]        [get_bd_pins rgb2dv
 ensure_pin_net [get_bd_pins beat_sync_core_0/vsync_o]        [get_bd_pins rgb2dvi_0/vid_pVSync]
 ensure_pin_net [get_bd_pins beat_sync_core_0/active_video_o] [get_bd_pins rgb2dvi_0/vid_pVDE]
 
-# 7. Externalize 4-lane button input port.
+# 7. Externalize 4-lane button input port and SSM2603 audio codec ports.
 set btn_port [get_bd_ports -quiet button_i]
 if {![llength $btn_port]} {
     set btn_port [create_bd_port -dir I -from 3 -to 0 button_i]
 }
 ensure_pin_net $btn_port [get_bd_pins beat_sync_core_0/button_i]
+
+foreach {pname pdir} {
+    ac_mclk  O
+    ac_bclk  O
+    ac_pblrc O
+    ac_pbdat O
+    ac_muten O
+    ac_scl   IO
+    ac_sda   IO
+} {
+    set aport [get_bd_ports -quiet $pname]
+    if {![llength $aport]} {
+        set aport [create_bd_port -dir $pdir $pname]
+    }
+    ensure_pin_net $aport [get_bd_pins beat_sync_core_0/$pname]
+}
 
 # 8. Confirm reset tie-offs stay intact (aux_reset_in high, mb_debug_sys_rst low).
 foreach rst_cell {rst_axi rst_pixel} {
@@ -225,6 +242,7 @@ foreach {xdc_path used_in} [list \
     $hdmi_xdc  {synthesis implementation} \
     $debug_xdc {implementation} \
     $btn_xdc   {synthesis implementation} \
+    $audio_xdc {synthesis implementation} \
     $cdc_xdc   {implementation}] {
     set fobj [find_fileset_file $constraints $xdc_path]
     if {$fobj eq ""} {
@@ -279,7 +297,7 @@ set wns [get_property SLACK [get_timing_paths -max_paths 1 -setup]]
 set whs [get_property SLACK [get_timing_paths -max_paths 1 -hold]]
 puts "Post-route timing: WNS=$wns ns, WHS=$whs ns"
 
-# Verify HDMI and button pin assignments in placed design.
+# Verify HDMI, button, and audio pin assignments in placed design.
 foreach {pname pin std} {
     {hdmi_tx_clk_n} H17 TMDS_33
     {hdmi_tx_clk_p} H16 TMDS_33
@@ -287,6 +305,13 @@ foreach {pname pin std} {
     {button_i[1]}   P16 LVCMOS33
     {button_i[2]}   K19 LVCMOS33
     {button_i[3]}   Y16 LVCMOS33
+    {ac_bclk}       R19 LVCMOS33
+    {ac_mclk}       R17 LVCMOS33
+    {ac_muten}      P18 LVCMOS33
+    {ac_pbdat}      R18 LVCMOS33
+    {ac_pblrc}      T19 LVCMOS33
+    {ac_scl}        N18 LVCMOS33
+    {ac_sda}        N17 LVCMOS33
 } {
     set pt [get_ports -quiet $pname]
     if {[llength $pt] != 1} { error "Missing top-level port $pname" }

@@ -83,7 +83,14 @@
         "vsync_o": [ { "direction": "out" } ],
         "active_video_o": [ { "direction": "out" } ],
         "game_state_o": [ { "direction": "out", "size_left": "2", "size_right": "0" } ],
-        "chart_ready_o": [ { "direction": "out" } ]
+        "chart_ready_o": [ { "direction": "out" } ],
+        "ac_mclk": [ { "direction": "out" } ],
+        "ac_bclk": [ { "direction": "out" } ],
+        "ac_pblrc": [ { "direction": "out" } ],
+        "ac_pbdat": [ { "direction": "out" } ],
+        "ac_muten": [ { "direction": "out" } ],
+        "ac_scl": [ { "direction": "inout" } ],
+        "ac_sda": [ { "direction": "inout" } ]
       },
       "interfaces": {
         "s_axi_aclk": {
@@ -243,5 +250,5 @@
       }
     }
   },
-  "checksum": "d5165a49"
+  "checksum": "e12858f0"
 }

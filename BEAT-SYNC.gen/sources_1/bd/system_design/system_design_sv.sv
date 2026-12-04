@@ -112,7 +112,21 @@ module system_design_sv (
   (* X_INTERFACE_IGNORE = "true" *)
   output wire [2:0] hdmi_tx_data_n,
   (* X_INTERFACE_IGNORE = "true" *)
-  input wire [3:0] button_i
+  input wire [3:0] button_i,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire ac_mclk,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire ac_bclk,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire ac_pblrc,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire ac_pbdat,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire ac_muten,
+  (* X_INTERFACE_IGNORE = "true" *)
+  inout wire ac_scl,
+  (* X_INTERFACE_IGNORE = "true" *)
+  inout wire ac_sda
 );
 
   system_design inst (
@@ -145,7 +159,14 @@ module system_design_sv (
     .hdmi_tx_clk_n(hdmi_tx_clk_n),
     .hdmi_tx_data_p(hdmi_tx_data_p),
     .hdmi_tx_data_n(hdmi_tx_data_n),
-    .button_i(button_i)
+    .button_i(button_i),
+    .ac_mclk(ac_mclk),
+    .ac_bclk(ac_bclk),
+    .ac_pblrc(ac_pblrc),
+    .ac_pbdat(ac_pbdat),
+    .ac_muten(ac_muten),
+    .ac_scl(ac_scl),
+    .ac_sda(ac_sda)
   );
 
 endmodule

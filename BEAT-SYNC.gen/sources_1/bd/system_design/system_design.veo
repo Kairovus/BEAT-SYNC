@@ -83,7 +83,14 @@ system_design your_instance_name (
   .hdmi_tx_clk_n(hdmi_tx_clk_n), // output wire hdmi_tx_clk_n
   .hdmi_tx_data_p(hdmi_tx_data_p), // output wire [2:0] hdmi_tx_data_p
   .hdmi_tx_data_n(hdmi_tx_data_n), // output wire [2:0] hdmi_tx_data_n
-  .button_i(button_i) // input wire [3:0] button_i
+  .button_i(button_i), // input wire [3:0] button_i
+  .ac_mclk(ac_mclk), // output wire ac_mclk
+  .ac_bclk(ac_bclk), // output wire ac_bclk
+  .ac_pblrc(ac_pblrc), // output wire ac_pblrc
+  .ac_pbdat(ac_pbdat), // output wire ac_pbdat
+  .ac_muten(ac_muten), // output wire ac_muten
+  .ac_scl(ac_scl), // inout wire ac_scl
+  .ac_sda(ac_sda) // inout wire ac_sda
 );
 // INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 

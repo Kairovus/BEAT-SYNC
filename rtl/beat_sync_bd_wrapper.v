@@ -90,10 +90,26 @@ module beat_sync_bd_wrapper #(
 
     // Status outputs
     output wire [2:0]  game_state_o,
-    output wire        chart_ready_o
+    output wire        chart_ready_o,
+
+    // SSM2603 Audio Codec (I2S + I2C)
+    output wire        ac_mclk,
+    output wire        ac_bclk,
+    output wire        ac_pblrc,
+    output wire        ac_pbdat,
+    output wire        ac_muten,
+    inout  wire        ac_scl,
+    inout  wire        ac_sda
 );
     wire        sys_rst = ~s_axi_aresetn;
     wire [13:0] word_addr;
+    wire [2:0]  judgment_code;
+    wire        judgment_valid;
+    wire [31:0] audio_fifo_status;
+    wire        audio_fifo_wr_en;
+    wire [31:0] audio_fifo_wdata;
+    wire        audio_fifo_clear;
+    wire        is_playing;
 
     assign bram_clk  = s_axi_aclk;
     assign bram_rst  = sys_rst;
@@ -136,6 +152,7 @@ module beat_sync_bd_wrapper #(
         .button_i              (button_i),
         .audio_sample_tick_i   (1'b0),
         .audio_level_i         (32'h0000_0000),
+        .audio_fifo_status_i   (audio_fifo_status),
         .pixel_x_i             (pixel_x_i),
         .pixel_y_i             (pixel_y_i),
         .hsync_i               (hsync_i),
@@ -147,14 +164,48 @@ module beat_sync_bd_wrapper #(
         .active_video_o        (active_video_o),
         .game_state_o          (game_state_o),
         .chart_ready_o         (chart_ready_o),
-        .judgment_code_o       (),
-        .judgment_valid_o      (),
+        .judgment_code_o       (judgment_code),
+        .judgment_valid_o      (judgment_valid),
         .lane_judgment_codes_o (),
         .lane_judgment_valid_o (),
         .score_o               (),
         .combo_o               (),
         .max_combo_o           (),
         .song_time_us_o        (),
-        .song_time_ms_o        ()
+        .song_time_ms_o        (),
+        .audio_fifo_wr_en_o    (audio_fifo_wr_en),
+        .audio_fifo_wdata_o    (audio_fifo_wdata),
+        .audio_fifo_clear_o    (audio_fifo_clear),
+        .is_playing_o          (is_playing)
+    );
+
+    audio_codec_tx #(
+        .CLK_HZ          (CLK_HZ),
+        .I2C_HZ          (100000),
+        .STARTUP_WAIT_MS (2),
+        .VMID_WAIT_MS    (40)
+    ) u_audio_tx (
+        .clk_i             (s_axi_aclk),
+        .rst_i             (sys_rst),
+        .play_enable_i     (is_playing),
+        .judgment_valid_i  (judgment_valid),
+        .judgment_code_i   (judgment_code),
+        .pcm_fifo_wr_en_i  (audio_fifo_wr_en),
+        .pcm_fifo_wdata_i  (audio_fifo_wdata),
+        .pcm_fifo_clear_i  (audio_fifo_clear),
+        .pcm_fifo_status_o (audio_fifo_status),
+        .pcm_ext_valid_i   (1'b0),
+        .pcm_ext_left_i    (16'sd0),
+        .pcm_ext_right_i   (16'sd0),
+        .sample_tick_o     (),
+        .init_done_o       (),
+        .init_err_o        (),
+        .ac_mclk_o         (ac_mclk),
+        .ac_bclk_o         (ac_bclk),
+        .ac_pblrc_o        (ac_pblrc),
+        .ac_pbdat_o        (ac_pbdat),
+        .ac_muten_o        (ac_muten),
+        .ac_scl_io         (ac_scl),
+        .ac_sda_io         (ac_sda)
     );
 endmodule

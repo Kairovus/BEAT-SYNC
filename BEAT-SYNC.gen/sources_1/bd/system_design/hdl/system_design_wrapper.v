@@ -2,8 +2,8 @@
 //Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 //--------------------------------------------------------------------------------
 //Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
-//Date        : Thu Dec  3 14:52:45 2026
-//Host        : IPHONE-12 running 64-bit major release  (build 9200)
+//Date        : Fri Dec  4 14:32:12 2026
+//Host        : LAPTOP-Bahari running 64-bit major release  (build 9200)
 //Command     : generate_target system_design_wrapper.bd
 //Design      : system_design_wrapper
 //Purpose     : IP block netlist
@@ -32,6 +32,13 @@ module system_design_wrapper
     FIXED_IO_ps_clk,
     FIXED_IO_ps_porb,
     FIXED_IO_ps_srstb,
+    ac_bclk,
+    ac_mclk,
+    ac_muten,
+    ac_pbdat,
+    ac_pblrc,
+    ac_scl,
+    ac_sda,
     button_i,
     clock_wizard_reset,
     fclk_clock_alive,
@@ -62,6 +69,13 @@ module system_design_wrapper
   inout FIXED_IO_ps_clk;
   inout FIXED_IO_ps_porb;
   inout FIXED_IO_ps_srstb;
+  output ac_bclk;
+  output ac_mclk;
+  output ac_muten;
+  output ac_pbdat;
+  output ac_pblrc;
+  inout ac_scl;
+  inout ac_sda;
   input [3:0]button_i;
   output [0:0]clock_wizard_reset;
   output fclk_clock_alive;
@@ -93,6 +107,13 @@ module system_design_wrapper
   wire FIXED_IO_ps_clk;
   wire FIXED_IO_ps_porb;
   wire FIXED_IO_ps_srstb;
+  wire ac_bclk;
+  wire ac_mclk;
+  wire ac_muten;
+  wire ac_pbdat;
+  wire ac_pblrc;
+  wire ac_scl;
+  wire ac_sda;
   wire [3:0]button_i;
   wire [0:0]clock_wizard_reset;
   wire fclk_clock_alive;
@@ -125,6 +146,13 @@ module system_design_wrapper
         .FIXED_IO_ps_clk(FIXED_IO_ps_clk),
         .FIXED_IO_ps_porb(FIXED_IO_ps_porb),
         .FIXED_IO_ps_srstb(FIXED_IO_ps_srstb),
+        .ac_bclk(ac_bclk),
+        .ac_mclk(ac_mclk),
+        .ac_muten(ac_muten),
+        .ac_pbdat(ac_pbdat),
+        .ac_pblrc(ac_pblrc),
+        .ac_scl(ac_scl),
+        .ac_sda(ac_sda),
         .button_i(button_i),
         .clock_wizard_reset(clock_wizard_reset),
         .fclk_clock_alive(fclk_clock_alive),

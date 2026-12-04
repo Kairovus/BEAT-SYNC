@@ -47,10 +47,11 @@ entity beat_sync_core is
     chart_bram_en_o       : out std_logic;
     chart_bram_dout_i     : in  std_logic_vector(31 downto 0);
 
-    -- Player buttons & optional external audio sample tick/level
+    -- Player buttons & optional external audio sample tick/level/FIFO status
     button_i              : in  std_logic_vector(3 downto 0);
     audio_sample_tick_i   : in  std_logic := '0';
     audio_level_i         : in  std_logic_vector(31 downto 0) := (others => '0');
+    audio_fifo_status_i   : in  std_logic_vector(31 downto 0) := (others => '0');
 
     -- 720p video raster input and 1-cycle-aligned video output (pixel_clk_i domain)
     pixel_x_i             : in  unsigned(11 downto 0);
@@ -74,7 +75,11 @@ entity beat_sync_core is
     combo_o               : out unsigned(15 downto 0);
     max_combo_o           : out unsigned(15 downto 0);
     song_time_us_o        : out unsigned(63 downto 0);
-    song_time_ms_o        : out unsigned(31 downto 0)
+    song_time_ms_o        : out unsigned(31 downto 0);
+    audio_fifo_wr_en_o    : out std_logic;
+    audio_fifo_wdata_o    : out std_logic_vector(31 downto 0);
+    audio_fifo_clear_o    : out std_logic;
+    is_playing_o          : out std_logic
   );
 end entity;
 
@@ -219,13 +224,16 @@ begin
       score_i             => score_val,
       combo_i             => combo_val,
       max_combo_i         => max_combo_val,
+      audio_fifo_status_i => audio_fifo_status_i,
       start_pulse_o       => start_pulse,
       pause_pulse_o       => pause_pulse,
       stop_pulse_o        => stop_pulse,
       load_begin_pulse_o  => load_begin_pulse,
       load_commit_pulse_o => load_commit_pulse,
       chart_ready_o       => chart_ready,
-      chart_count_o       => chart_count
+      chart_count_o       => chart_count,
+      audio_fifo_wr_en_o  => audio_fifo_wr_en_o,
+      audio_fifo_wdata_o  => audio_fifo_wdata_o
     );
 
   is_playing <= '1' when game_state = STATE_PLAYING else '0';
@@ -584,4 +592,6 @@ begin
   max_combo_o           <= max_combo_val;
   song_time_us_o        <= song_time_us;
   song_time_ms_o        <= song_time_ms;
+  audio_fifo_clear_o    <= stop_pulse or load_begin_pulse or load_commit_pulse;
+  is_playing_o          <= is_playing;
 end architecture;
