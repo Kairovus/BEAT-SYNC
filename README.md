@@ -1,7 +1,5 @@
 # BEAT//SYNC
 
-# BEAT//SYNC
-
 BEAT//SYNC is a four-lane osu!mania-style rhythm game built for the **Digilent Zybo Z7-10 (Zynq-7000 `XC7Z010CLG400-1`)**.
 
 It splits responsibilities cleanly across the Zynq SoC:
