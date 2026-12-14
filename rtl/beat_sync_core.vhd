@@ -124,20 +124,24 @@ architecture rtl of beat_sync_core is
   signal front_start_ms    : unsigned(127 downto 0);
   signal front_end_ms      : unsigned(127 downto 0);
   signal front_hold        : std_logic_vector(3 downto 0);
+  signal front_holding     : std_logic_vector(3 downto 0);
   signal miss_valid        : std_logic_vector(3 downto 0);
   signal pool_valid        : pool_valid_t;
   signal pool_start_ms     : pool_times_t;
   signal pool_end_ms       : pool_times_t;
   signal pool_hold         : pool_hold_t;
+  signal pool_holding      : pool_hold_t;
   signal pool_all_empty    : std_logic;
 
   signal button_level      : std_logic_vector(3 downto 0);
   signal button_press      : std_logic_vector(3 downto 0);
   signal button_release    : std_logic_vector(3 downto 0);
   signal active_press      : std_logic_vector(3 downto 0);
+  signal active_release    : std_logic_vector(3 downto 0);
 
   signal hit_judgments     : lane_judgments_t;
   signal hit_valid         : std_logic_vector(3 downto 0);
+  signal hit_miss          : std_logic_vector(3 downto 0);
   signal hit_any_valid     : std_logic;
 
   signal score_judgments   : lane_judgments_t;
@@ -175,6 +179,7 @@ architecture rtl of beat_sync_core is
   signal snap_pool_start_ms : pool_times_t := (others => (others => (others => '0')));
   signal snap_pool_end_ms   : pool_times_t := (others => (others => (others => '0')));
   signal snap_pool_hold     : pool_hold_t  := (others => (others => '0'));
+  signal snap_pool_holding  : pool_hold_t  := (others => (others => '0'));
   signal snap_button_level  : std_logic_vector(3 downto 0) := (others => '0');
   signal snap_game_state    : std_logic_vector(2 downto 0) := STATE_MENU;
   signal snap_last_judgment : judgment_t := J_NONE;
@@ -187,6 +192,7 @@ architecture rtl of beat_sync_core is
   signal pix_pool_start_ms : pool_times_t := (others => (others => (others => '0')));
   signal pix_pool_end_ms   : pool_times_t := (others => (others => (others => '0')));
   signal pix_pool_hold     : pool_hold_t  := (others => (others => '0'));
+  signal pix_pool_holding  : pool_hold_t  := (others => (others => '0'));
   signal pix_button_level  : std_logic_vector(3 downto 0) := (others => '0');
   signal pix_game_state    : std_logic_vector(2 downto 0) := STATE_MENU;
   signal pix_last_judgment : judgment_t := J_NONE;
@@ -342,8 +348,10 @@ begin
       release_o      => button_release
     );
 
-  active_press <= button_press when is_playing = '1' else (others => '0');
-  notes_clear  <= stop_pulse or load_begin_pulse or load_commit_pulse;
+  active_press   <= button_press when is_playing = '1' else (others => '0');
+  active_release <= (button_release or (front_holding and not button_level))
+                    when is_playing = '1' else (others => '0');
+  notes_clear    <= stop_pulse or load_begin_pulse or load_commit_pulse;
 
   u_notes : entity work.note_controller
     generic map (
@@ -361,15 +369,18 @@ begin
       chart_note_kind_i     => chart_note_kind,
       chart_note_ready_o    => chart_note_ready,
       hit_valid_i           => hit_valid,
+      hit_miss_i            => hit_miss,
       miss_valid_o          => miss_valid,
       active_valid_o        => front_valid,
       active_start_ms_o     => front_start_ms,
       active_end_ms_o       => front_end_ms,
       active_hold_o         => front_hold,
+      active_holding_o      => front_holding,
       pool_valid_o          => pool_valid,
       pool_start_ms_o       => pool_start_ms,
       pool_end_ms_o         => pool_end_ms,
       pool_hold_o           => pool_hold,
+      pool_holding_o        => pool_holding,
       all_empty_o           => pool_all_empty
     );
 
@@ -378,11 +389,25 @@ begin
       song_time_ms_i   => song_time_ms,
       note_valid_i     => front_valid,
       note_time_ms_i   => front_start_ms,
+      note_end_ms_i    => front_end_ms,
+      holding_i        => front_holding,
       press_i          => active_press,
+      release_i        => active_release,
       lane_judgments_o => hit_judgments,
       lane_valid_o     => hit_valid,
       any_valid_o      => hit_any_valid
     );
+
+  process (all)
+  begin
+    for lane in 0 to NUM_LANES - 1 loop
+      if hit_judgments(lane) = J_MISS then
+        hit_miss(lane) <= '1';
+      else
+        hit_miss(lane) <= '0';
+      end if;
+    end loop;
+  end process;
 
   process (all)
     variable any_evt : std_logic;
@@ -462,6 +487,7 @@ begin
           snap_pool_start_ms <= (others => (others => (others => '0')));
           snap_pool_end_ms   <= (others => (others => (others => '0')));
           snap_pool_hold     <= (others => (others => '0'));
+          snap_pool_holding  <= (others => (others => '0'));
           snap_button_level  <= (others => '0');
           snap_game_state    <= STATE_MENU;
           snap_last_judgment <= J_NONE;
@@ -478,6 +504,7 @@ begin
             snap_pool_start_ms <= pool_start_ms;
             snap_pool_end_ms   <= pool_end_ms;
             snap_pool_hold     <= pool_hold;
+            snap_pool_holding  <= pool_holding;
             snap_button_level  <= button_level;
             snap_game_state    <= game_state;
             snap_last_judgment <= last_judgment_r;
@@ -505,6 +532,7 @@ begin
           pix_pool_start_ms <= (others => (others => (others => '0')));
           pix_pool_end_ms   <= (others => (others => (others => '0')));
           pix_pool_hold     <= (others => (others => '0'));
+          pix_pool_holding  <= (others => (others => '0'));
           pix_button_level  <= (others => '0');
           pix_game_state    <= STATE_MENU;
           pix_last_judgment <= J_NONE;
@@ -524,6 +552,7 @@ begin
             pix_pool_start_ms <= snap_pool_start_ms;
             pix_pool_end_ms   <= snap_pool_end_ms;
             pix_pool_hold     <= snap_pool_hold;
+            pix_pool_holding  <= snap_pool_holding;
             pix_button_level  <= snap_button_level;
             pix_game_state    <= snap_game_state;
             pix_last_judgment <= snap_last_judgment;
@@ -544,6 +573,7 @@ begin
     pix_pool_start_ms <= pool_start_ms;
     pix_pool_end_ms   <= pool_end_ms;
     pix_pool_hold     <= pool_hold;
+    pix_pool_holding  <= pool_holding;
     pix_button_level  <= button_level;
     pix_game_state    <= game_state;
     pix_last_judgment <= last_judgment_r;
@@ -570,6 +600,7 @@ begin
       pool_start_ms_i => pix_pool_start_ms,
       pool_end_ms_i   => pix_pool_end_ms,
       pool_hold_i     => pix_pool_hold,
+      pool_holding_i  => pix_pool_holding,
       button_level_i  => pix_button_level,
       game_state_i    => pix_game_state,
       last_judgment_i => pix_last_judgment,

@@ -55,11 +55,15 @@ after 500
 fpga -file $bit_file
 
 puts "Initializing PS7 (ps7_init + ps7_post_config)..."
+targets -set -filter {name =~ "APU*"}
+configparams force-mem-access 1
 source $ps7_init
 ps7_init
 ps7_post_config
 
 targets -set -filter {name =~ "ARM*#0"}
+rst -processor
+after 100
 
 puts "Uploading chart ($chart_bytes bytes) to DDR3 @ $CHART_ADDR..."
 dow -data $bsyn_file $CHART_ADDR
@@ -76,6 +80,7 @@ mwr -force $HDR_ADDR [list $JTAG_MAGIC $chart_bytes $audio_samples 0]
 
 puts "Downloading PS application ELF: $elf_file"
 dow $elf_file
+configparams force-mem-access 0
 con
 
 puts "BEAT//SYNC is now running on Zybo Z7-10 with song audio on HPH OUT (3.5mm jack)!"

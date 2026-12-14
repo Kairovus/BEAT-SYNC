@@ -27,13 +27,18 @@ after 500
 fpga -file $bit_file
 
 puts "Initializing PS7 (ps7_init + ps7_post_config)..."
+targets -set -filter {name =~ "APU*"}
+configparams force-mem-access 1
 source $ps7_init
 ps7_init
 ps7_post_config
 
 puts "Downloading PS application ELF: $elf_file"
 targets -set -filter {name =~ "ARM*#0"}
+rst -processor
+after 100
 dow $elf_file
+configparams force-mem-access 0
 con
 
 puts "BEAT//SYNC is now running on Zybo Z7-10! Connect HDMI monitor and UART (115200 baud)."

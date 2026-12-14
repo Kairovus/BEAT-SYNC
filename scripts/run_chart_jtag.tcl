@@ -62,11 +62,15 @@ after 500
 fpga -file $bit_file
 
 puts "Initializing PS7 (ps7_init + ps7_post_config)..."
+targets -set -filter {name =~ "APU*"}
+configparams force-mem-access 1
 source $ps7_init
 ps7_init
 ps7_post_config
 
 targets -set -filter {name =~ "ARM*#0"}
+rst -processor
+after 100
 # Stop core and assert STOP | LOAD_BEGIN (0x0C)
 mwr -force [expr {$REGS_BASE + 0x00}] 0x0000000C
 after 10
@@ -87,4 +91,5 @@ if {($status_val & 0x8) == 0} {
 
 # Start gameplay!
 mwr -force [expr {$REGS_BASE + 0x00}] 0x00000001
+configparams force-mem-access 0
 puts "BEAT//SYNC chart started over JTAG! ($note_count notes, ${duration_ms} ms)"

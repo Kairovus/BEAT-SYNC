@@ -31,14 +31,17 @@ architecture sim of tb_gameplay_chords is
   signal chart_ready      : std_logic;
 
   signal press            : std_logic_vector(3 downto 0) := (others => '0');
+  signal btn_release      : std_logic_vector(3 downto 0) := (others => '0');
   signal active_valid     : std_logic_vector(3 downto 0);
   signal active_start_ms  : unsigned(127 downto 0);
   signal active_end_ms    : unsigned(127 downto 0);
   signal active_hold      : std_logic_vector(3 downto 0);
+  signal active_holding   : std_logic_vector(3 downto 0);
   signal miss_valid       : std_logic_vector(3 downto 0);
 
   signal lane_judgments   : lane_judgments_t;
   signal lane_valid       : std_logic_vector(3 downto 0);
+  signal hit_miss         : std_logic_vector(3 downto 0);
   signal any_valid        : std_logic;
 
   signal score            : unsigned(31 downto 0);
@@ -79,11 +82,13 @@ begin
       chart_note_kind_i     => chart_kind,
       chart_note_ready_o    => chart_ready,
       hit_valid_i           => lane_valid,
+      hit_miss_i            => hit_miss,
       miss_valid_o          => miss_valid,
       active_valid_o        => active_valid,
       active_start_ms_o     => active_start_ms,
       active_end_ms_o       => active_end_ms,
-      active_hold_o         => active_hold
+      active_hold_o         => active_hold,
+      active_holding_o      => active_holding
     );
 
   u_hit : entity work.hit_detector
@@ -97,11 +102,25 @@ begin
       song_time_ms_i   => sim_song_time_ms,
       note_valid_i     => active_valid,
       note_time_ms_i   => active_start_ms,
+      note_end_ms_i    => active_end_ms,
+      holding_i        => active_holding,
       press_i          => press,
+      release_i        => btn_release,
       lane_judgments_o => lane_judgments,
       lane_valid_o     => lane_valid,
       any_valid_o      => any_valid
     );
+
+  process (all)
+  begin
+    for lane in 0 to NUM_LANES - 1 loop
+      if lane_judgments(lane) = J_MISS then
+        hit_miss(lane) <= '1';
+      else
+        hit_miss(lane) <= '0';
+      end if;
+    end loop;
+  end process;
 
   u_score : entity work.score_controller
     port map (
@@ -147,6 +166,16 @@ begin
       wait for 1 ns;
       wait until falling_edge(clk);
       press <= "0000";
+    end procedure;
+
+    procedure pulse_release(mask : std_logic_vector(3 downto 0)) is
+    begin
+      wait until falling_edge(clk);
+      btn_release <= mask;
+      wait until rising_edge(clk);
+      wait for 1 ns;
+      wait until falling_edge(clk);
+      btn_release <= "0000";
     end procedure;
   begin
     -- Release reset.
@@ -276,7 +305,82 @@ begin
     assert miss_valid = "0000"
       report "miss_valid must only stay high for one clock cycle" severity failure;
 
-    report "PASS: gameplay_chords song_clock, simultaneous chord clearing/scoring, and miss expiry" severity note;
+    -- Part 6: Hold note press -> sustain past start_ms+MISS_TAIL_MS -> timely release.
+    sim_song_time_ms <= to_unsigned(5000, 32);
+    load_note(0, 5000, 5400, '1');
+    pulse_press("0001");
+    wait for 1 ns;
+    -- Head PERFECT: +300 + 0 = 2121, combo 1; note stays active and holding.
+    assert active_valid = "0001" and active_holding = "0001"
+      report "Hold head hit must keep note active in holding state" severity failure;
+    assert score = to_unsigned(2121, 32) and combo = to_unsigned(1, 16)
+      report "Hold head hit score/combo mismatch" severity failure;
+
+    -- Advance past start_ms + 120 ms while still holding: must NOT auto-miss.
+    wait until falling_edge(clk);
+    sim_song_time_ms <= to_unsigned(5200, 32);
+    wait until rising_edge(clk);
+    wait for 1 ns;
+    assert active_valid = "0001" and active_holding = "0001" and miss_valid = "0000"
+      report "Actively held note must not expire based on start_ms" severity failure;
+
+    -- Release right at end_ms = 5400 ms -> tail PERFECT: +300 + 1 = 2422, combo 2.
+    wait until falling_edge(clk);
+    sim_song_time_ms <= to_unsigned(5400, 32);
+    pulse_release("0001");
+    wait for 1 ns;
+    assert active_valid = "0000" and active_holding = "0000" and miss_valid = "0000"
+      report "Hold tail release must pop note and clear holding state" severity failure;
+    assert score = to_unsigned(2422, 32) and combo = to_unsigned(2, 16)
+      report "Hold tail release score/combo mismatch" severity failure;
+
+    -- Part 7: Hold note released too early drops hold as J_MISS and resets combo.
+    sim_song_time_ms <= to_unsigned(6000, 32);
+    load_note(2, 6000, 6500, '1');
+    pulse_press("0100");
+    wait for 1 ns;
+    -- Head PERFECT: +300 + 2 = 2724, combo 3.
+    assert active_valid = "0100" and active_holding = "0100" and combo = to_unsigned(3, 16)
+      report "Second hold head hit failed" severity failure;
+
+    wait until falling_edge(clk);
+    sim_song_time_ms <= to_unsigned(6100, 32); -- 400 ms early
+    pulse_release("0100");
+    wait for 1 ns;
+    assert active_valid = "0000" and active_holding = "0000"
+      report "Early hold release must pop note and clear holding state" severity failure;
+    assert score = to_unsigned(2724, 32) and combo = to_unsigned(0, 16)
+      report "Early hold release must reset combo without adding points" severity failure;
+
+    -- Part 8: Hold note never released past end_ms + MISS_TAIL_MS auto-misses once.
+    sim_song_time_ms <= to_unsigned(7000, 32);
+    load_note(3, 7000, 7300, '1');
+    pulse_press("1000");
+    wait for 1 ns;
+    assert active_valid = "1000" and active_holding = "1000" and combo = to_unsigned(1, 16)
+      report "Third hold head hit failed" severity failure;
+
+    wait until falling_edge(clk);
+    sim_song_time_ms <= to_unsigned(7421, 32); -- > 7300 + 120
+    wait until rising_edge(clk);
+    wait for 1 ns;
+    assert active_valid = "0000" and active_holding = "0000" and miss_valid = "1000"
+      report "Over-held note past end_ms+MISS_TAIL_MS must auto-miss and pop" severity failure;
+
+    wait until rising_edge(clk);
+    wait for 1 ns;
+    assert miss_valid = "0000"
+      report "Over-hold miss_valid must be a single-cycle pulse" severity failure;
+
+    -- Part 9: Hold head MISS (pressed 130 ms early) pops immediately without holding.
+    sim_song_time_ms <= to_unsigned(7870, 32);
+    load_note(1, 8000, 8500, '1');
+    pulse_press("0010");
+    wait for 1 ns;
+    assert active_valid = "0000" and active_holding = "0000" and combo = to_unsigned(0, 16)
+      report "Hold head J_MISS must pop note immediately instead of entering holding state" severity failure;
+
+    report "PASS: gameplay_chords song_clock, simultaneous chord clearing/scoring, hold sustain/release, and miss expiry" severity note;
     stop;
     wait;
   end process;

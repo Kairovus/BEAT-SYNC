@@ -232,17 +232,32 @@ begin
       sample_tick <= '0';
     end procedure;
 
-    procedure press_buttons(mask : std_logic_vector(3 downto 0)) is
+    procedure set_buttons(mask : std_logic_vector(3 downto 0)) is
     begin
       wait until falling_edge(clk);
       button_i <= mask;
-      for i in 1 to 6 loop
+      for i in 1 to 8 loop
         wait until rising_edge(clk);
       end loop;
-      wait until falling_edge(clk);
-      button_i <= "0000";
-      for i in 1 to 6 loop
-        wait until rising_edge(clk);
+      wait for 1 ns;
+    end procedure;
+
+    procedure press_buttons(mask : std_logic_vector(3 downto 0)) is
+    begin
+      set_buttons(mask);
+      set_buttons("0000");
+    end procedure;
+
+    procedure sync_video_snapshot is
+    begin
+      wait until falling_edge(pixel_clk);
+      vsync_i <= '1';
+      wait until rising_edge(pixel_clk);
+      wait until falling_edge(pixel_clk);
+      vsync_i <= '0';
+      -- Allow 2-FF req + sys snapshot + 2-FF ack + 32-cycle VBLANK precompute to complete.
+      for i in 1 to 64 loop
+        wait until rising_edge(pixel_clk);
       end loop;
     end procedure;
   begin
@@ -265,7 +280,7 @@ begin
     assert rd_val(5) = '1' and rd_val(3) = '0'
       report "Over-capacity LOAD_COMMIT must set LOAD_ERROR and keep CHART_READY low" severity failure;
 
-    -- 2. Execute PS-to-PL load sequence with 6 notes (tap, 2-lane chord, hold+tap chord, auto-miss).
+    -- 2. Execute PS-to-PL load sequence with 7 notes (tap, 2-lane chord, hold+tap chord, auto-miss, early-release hold).
     axi_write(16#00#, to_unsigned(16#0C#, 32)); -- STOP | LOAD_BEGIN
     write_bsyn_note(0, 100, 100, 0, 0, 0);
     write_bsyn_note(1, 200, 200, 0, 0, 1);
@@ -273,8 +288,9 @@ begin
     write_bsyn_note(3, 300, 450, 1, 1, 3);
     write_bsyn_note(4, 300, 300, 2, 0, 4);
     write_bsyn_note(5, 500, 500, 2, 0, 5);
+    write_bsyn_note(6, 700, 950, 0, 1, 6);
 
-    axi_write(16#10#, to_unsigned(6, 32));      -- CHART_COUNT = 6
+    axi_write(16#10#, to_unsigned(7, 32));      -- CHART_COUNT = 7
     axi_write(16#00#, to_unsigned(16#10#, 32)); -- LOAD_COMMIT
     axi_read(16#04#, rd_val);
     assert rd_val(3) = '1' and rd_val(4) = '0' and rd_val(5) = '0' and rd_val(2 downto 0) = STATE_READY
@@ -294,15 +310,7 @@ begin
       report "Expected song_time_ms = 100 ms" severity failure;
 
     -- 5. Trigger VSYNC CDC snapshot from 50 MHz -> 74.25 MHz and check RBG pixels.
-    wait until falling_edge(pixel_clk);
-    vsync_i <= '1';
-    wait until rising_edge(pixel_clk);
-    wait until falling_edge(pixel_clk);
-    vsync_i <= '0';
-    -- Allow 2-FF req + sys snapshot + 2-FF ack + 32-cycle VBLANK precompute to complete.
-    for i in 1 to 64 loop
-      wait until rising_edge(pixel_clk);
-    end loop;
+    sync_video_snapshot;
 
     wait until falling_edge(pixel_clk);
     pixel_x      <= to_unsigned(400, 12); -- center of lane 0 (320..479)
@@ -341,41 +349,103 @@ begin
       report "2-lane chord at 200 ms score/combo mismatch" severity failure;
 
     -- 8. Advance to t = 300 ms and hit hold+tap chord (lanes 1 & 2) -> score = 1510, combo = 5.
+    --    Release lane 2 (tap) immediately while sustaining lane 1 (hold 300..450 ms).
     advance_ms(100);
-    press_buttons("0110");
+    set_buttons("0110");
     assert score_o = to_unsigned(1510, 32) and combo_o = to_unsigned(5, 16) and max_combo_o = to_unsigned(5, 16)
       report "Hold+tap chord at 300 ms score/combo mismatch" severity failure;
+    set_buttons("0010"); -- release tap lane 2, keep hold lane 1 pressed
+    assert combo_o = to_unsigned(5, 16)
+      report "Releasing tap lane 2 must not disturb held lane 1" severity failure;
 
-    -- 9. Leave note 5 (t = 500 ms) unpressed; advancing past 620 ms must auto-miss and end song.
-    advance_ms(325);
+    -- 8b. Mid-hold at t = 380 ms: verify renderer anchors held note head at JUDGE_Y (600)
+    --     and clamps hold body above JUDGE_Y (no bleed to y = 620).
+    advance_ms(80);
+    sync_video_snapshot;
+    wait until falling_edge(pixel_clk);
+    pixel_x      <= to_unsigned(560, 12);
+    pixel_y      <= to_unsigned(570, 11); -- remaining hold body (tail_y=559..bot_y=600)
+    active_video <= '1';
+    wait until rising_edge(pixel_clk);
+    wait for 1 ns;
+    assert rgb_o = x"9D4D17"
+      report "Expected shrinking hold body above JUDGE_Y while sustaining hold" severity failure;
+
+    wait until falling_edge(pixel_clk);
+    pixel_x      <= to_unsigned(560, 12);
+    pixel_y      <= to_unsigned(600, 11); -- anchored note head at JUDGE_Y
+    active_video <= '1';
+    wait until rising_edge(pixel_clk);
+    wait for 1 ns;
+    assert rgb_o = x"F4B672"
+      report "Expected held note head anchored at JUDGE_Y" severity failure;
+
+    wait until falling_edge(pixel_clk);
+    pixel_x      <= to_unsigned(560, 12);
+    pixel_y      <= to_unsigned(620, 11); -- below JUDGE_Y + NOTE_HALF_H must be lane bg (R=0D, B=2E, G=1A)
+    active_video <= '1';
+    wait until rising_edge(pixel_clk);
+    wait for 1 ns;
+    assert rgb_o = x"0D2E1A"
+      report "Held note body must clamp at JUDGE_Y and not extend below receptor" severity failure;
+
+    wait until falling_edge(pixel_clk);
+    active_video <= '0';
+
+    -- 8c. Advance to t = 430 ms (past start_ms + 120 ms): hold must NOT auto-miss.
+    advance_ms(50);
+    assert combo_o = to_unsigned(5, 16)
+      report "Held note must not auto-miss past start_ms + MISS_TAIL_MS" severity failure;
+
+    -- 8d. Advance to t = 450 ms and release lane 1 -> tail PERFECT: +300 + 5 = 1815, combo = 6.
+    advance_ms(20);
+    set_buttons("0000");
+    assert score_o = to_unsigned(1815, 32) and combo_o = to_unsigned(6, 16) and max_combo_o = to_unsigned(6, 16)
+      report "Hold tail release at 450 ms score/combo mismatch" severity failure;
+
+    -- 9. Leave note 5 (t = 500 ms) unpressed; advancing to 625 ms must auto-miss and reset combo.
+    advance_ms(175);
     wait until rising_edge(clk);
     wait for 1 ns;
-    assert combo_o = to_unsigned(0, 16) and max_combo_o = to_unsigned(5, 16) and score_o = to_unsigned(1510, 32)
+    assert combo_o = to_unsigned(0, 16) and max_combo_o = to_unsigned(6, 16) and score_o = to_unsigned(1815, 32)
       report "Auto-miss of note 5 must reset combo while preserving score and max_combo" severity failure;
+    assert game_state = STATE_PLAYING
+      report "Core must stay in STATE_PLAYING while note 6 remains" severity failure;
+
+    -- 10. Advance to t = 700 ms, hit note 6 hold head (700..950 ms), then release early at 750 ms -> J_MISS and finish song.
+    advance_ms(75);
+    set_buttons("0001"); -- head PERFECT: +300 + 0 = 2115, combo = 1
+    assert score_o = to_unsigned(2115, 32) and combo_o = to_unsigned(1, 16) and max_combo_o = to_unsigned(6, 16)
+      report "Note 6 hold head hit score/combo mismatch" severity failure;
+
+    advance_ms(50); -- t = 750 ms (200 ms early!)
+    set_buttons("0000");
+    assert score_o = to_unsigned(2115, 32) and combo_o = to_unsigned(0, 16) and max_combo_o = to_unsigned(6, 16)
+      report "Early release of note 6 must emit J_MISS and reset combo" severity failure;
     assert game_state = STATE_RESULTS
       report "Core must transition to STATE_RESULTS after all notes are completed/expired" severity failure;
 
-    -- 10. Read back AXI4-Lite telemetry registers.
+    -- 11. Read back AXI4-Lite telemetry registers.
     axi_read(16#18#, rd_val);
-    assert unsigned(rd_val) = to_unsigned(1510, 32)
+    assert unsigned(rd_val) = to_unsigned(2115, 32)
       report "AXI SCORE readback mismatch" severity failure;
 
     axi_read(16#1C#, rd_val);
-    assert rd_val = x"00050000"
-      report "AXI COMBO_INFO readback mismatch (expected max_combo=5, combo=0)" severity failure;
+    assert rd_val = x"00060000"
+      report "AXI COMBO_INFO readback mismatch (expected max_combo=6, combo=0)" severity failure;
 
     axi_read(16#08#, rd_val);
     time_lo := unsigned(rd_val);
     axi_read(16#0C#, rd_val);
     time_hi := unsigned(rd_val);
-    assert time_hi = 0 and time_lo >= to_unsigned(620_000, 32)
+    assert time_hi = 0 and time_lo >= to_unsigned(750_000, 32)
       report "AXI SONG_TIME_LO/HI readback mismatch" severity failure;
 
     axi_read(16#14#, rd_val);
     assert rd_val = x"00001234"
       report "AXI AUDIO_LEVEL readback mismatch" severity failure;
 
-    report "PASS: beat_sync_core end-to-end AXI load, BRAM scheduling, chords, auto-miss, HUD/RBG render, and results" severity note;
+    report "PASS: beat_sync_core end-to-end AXI load, BRAM scheduling, chords, hold sustain/release/early-drop, auto-miss, HUD/RBG render, and results" severity note;
     stop;
     wait;
   end process;

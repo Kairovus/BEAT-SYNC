@@ -21,7 +21,10 @@ architecture sim of tb_hit_detector is
   signal song_time_ms   : unsigned(31 downto 0) := (others => '0');
   signal note_valid     : std_logic_vector(3 downto 0) := (others => '0');
   signal note_time_ms   : unsigned(127 downto 0) := (others => '0');
+  signal note_end_ms    : unsigned(127 downto 0) := (others => '0');
+  signal holding        : std_logic_vector(3 downto 0) := (others => '0');
   signal press          : std_logic_vector(3 downto 0) := (others => '0');
+  signal btn_release    : std_logic_vector(3 downto 0) := (others => '0');
   signal lane_judgments : lane_judgments_t;
   signal lane_valid     : std_logic_vector(3 downto 0);
   signal any_valid      : std_logic;
@@ -37,7 +40,10 @@ begin
       song_time_ms_i   => song_time_ms,
       note_valid_i     => note_valid,
       note_time_ms_i   => note_time_ms,
+      note_end_ms_i    => note_end_ms,
+      holding_i        => holding,
       press_i          => press,
+      release_i        => btn_release,
       lane_judgments_o => lane_judgments,
       lane_valid_o     => lane_valid,
       any_valid_o      => any_valid
@@ -169,7 +175,83 @@ begin
            lane_judgments(3) = J_GOOD
       report "High unsigned 32-bit timestamp judgment failed" severity failure;
 
-    report "PASS: hit_detector single-lane boundaries, 2/3/4-lane chords, and high timestamps" severity note;
+    -- 8. Hold-note tail release boundaries (lane 1 actively held, end_ms = 3000).
+    note_valid   <= "0010";
+    holding      <= "0010";
+    note_time_ms <= pack_times(
+      to_unsigned(0, 32), to_unsigned(2500, 32),
+      to_unsigned(0, 32), to_unsigned(0, 32)
+    );
+    note_end_ms  <= pack_times(
+      to_unsigned(0, 32), to_unsigned(3000, 32),
+      to_unsigned(0, 32), to_unsigned(0, 32)
+    );
+    press       <= "0010";
+    btn_release <= "0000";
+    song_time_ms <= to_unsigned(3000, 32);
+    wait for 10 ns;
+    assert lane_valid = "0000" and any_valid = '0'
+      report "Press pulse while holding must not trigger a tail release judgment" severity failure;
+
+    press       <= "0000";
+    btn_release <= "0010";
+
+    -- Early Perfect release boundary (-25 ms)
+    song_time_ms <= to_unsigned(2975, 32);
+    wait for 10 ns;
+    assert lane_valid = "0010" and lane_judgments(1) = J_PERFECT and any_valid = '1'
+      report "Expected hold release J_PERFECT at -25 ms boundary" severity failure;
+
+    -- Late Great release boundary (+50 ms)
+    song_time_ms <= to_unsigned(3050, 32);
+    wait for 10 ns;
+    assert lane_valid = "0010" and lane_judgments(1) = J_GREAT
+      report "Expected hold release J_GREAT at +50 ms boundary" severity failure;
+
+    -- Early Good release boundary (-100 ms)
+    song_time_ms <= to_unsigned(2900, 32);
+    wait for 10 ns;
+    assert lane_valid = "0010" and lane_judgments(1) = J_GOOD
+      report "Expected hold release J_GOOD at -100 ms boundary" severity failure;
+
+    -- Early Miss release (-101 ms) and way-early drop (-450 ms) must both emit J_MISS
+    song_time_ms <= to_unsigned(2899, 32);
+    wait for 10 ns;
+    assert lane_valid = "0010" and lane_judgments(1) = J_MISS
+      report "Expected hold release J_MISS at -101 ms" severity failure;
+
+    song_time_ms <= to_unsigned(2550, 32);
+    wait for 10 ns;
+    assert lane_valid = "0010" and lane_judgments(1) = J_MISS
+      report "Way-early hold release must emit J_MISS rather than being ignored" severity failure;
+
+    -- Late Miss release (+110 ms)
+    song_time_ms <= to_unsigned(3110, 32);
+    wait for 10 ns;
+    assert lane_valid = "0010" and lane_judgments(1) = J_MISS
+      report "Late hold release outside GOOD_WINDOW_MS must emit J_MISS" severity failure;
+
+    -- 9. Simultaneous hold release (lane 1) + tap press (lane 2) on the same clock.
+    note_valid   <= "0110";
+    holding      <= "0010";
+    note_time_ms <= pack_times(
+      to_unsigned(0, 32), to_unsigned(2500, 32),
+      to_unsigned(3010, 32), to_unsigned(0, 32)
+    );
+    note_end_ms  <= pack_times(
+      to_unsigned(0, 32), to_unsigned(3000, 32),
+      to_unsigned(3010, 32), to_unsigned(0, 32)
+    );
+    song_time_ms <= to_unsigned(3000, 32);
+    press        <= "0100";
+    btn_release  <= "0010";
+    wait for 10 ns;
+    assert lane_valid = "0110" and
+           lane_judgments(1) = J_PERFECT and
+           lane_judgments(2) = J_PERFECT
+      report "Simultaneous hold release + tap press chord failed" severity failure;
+
+    report "PASS: hit_detector single-lane boundaries, 2/3/4-lane chords, hold releases, and high timestamps" severity note;
     stop;
     wait;
   end process;

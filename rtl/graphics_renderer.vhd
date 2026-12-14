@@ -33,6 +33,7 @@ entity graphics_renderer is
     pool_start_ms_i : in  pool_times_t;
     pool_end_ms_i   : in  pool_times_t;
     pool_hold_i     : in  pool_hold_t;
+    pool_holding_i  : in  pool_hold_t := (others => (others => '0'));
     button_level_i  : in  std_logic_vector(NUM_LANES - 1 downto 0);
     game_state_i    : in  std_logic_vector(2 downto 0);
     last_judgment_i : in  judgment_t;
@@ -359,6 +360,7 @@ architecture rtl of graphics_renderer is
   signal p1_slot           : natural range 0 to NOTES_PER_LANE - 1 := 0;
   signal p1_valid          : std_logic := '0';
   signal p1_hold           : std_logic := '0';
+  signal p1_holding        : std_logic := '0';
   signal p1_head_in_range  : std_logic := '0';
   signal p1_head_past      : std_logic := '0';
   signal p1_head_delta     : unsigned(TRAVEL_SHIFT downto 0) := (others => '0');
@@ -411,6 +413,7 @@ begin
         p1_en            <= '0';
         p1_valid         <= '0';
         p1_hold          <= '0';
+        p1_holding       <= '0';
         p1_head_in_range <= '0';
         p1_head_past     <= '0';
         p1_head_delta    <= (others => '0');
@@ -495,8 +498,9 @@ begin
           p1_en    <= '1';
           p1_lane  <= s0_lane;
           p1_slot  <= s0_slot;
-          p1_valid <= pool_valid_i(s0_lane)(s0_slot);
-          p1_hold  <= pool_hold_i(s0_lane)(s0_slot);
+          p1_valid   <= pool_valid_i(s0_lane)(s0_slot);
+          p1_hold    <= pool_hold_i(s0_lane)(s0_slot);
+          p1_holding <= pool_holding_i(s0_lane)(s0_slot);
 
           if note_start >= song_time_ms_i then
             d_start := note_start - song_time_ms_i;
@@ -550,7 +554,10 @@ begin
           note_hold_vis(p1_lane)(p1_slot) <= '0';
 
           if p1_valid = '1' then
-            if p1_head_in_range = '1' then
+            if p1_holding = '1' then
+              -- Actively held note stays anchored at JUDGE_Y while its tail shrinks down.
+              head_y_i := JUDGE_Y;
+            elsif p1_head_in_range = '1' then
               prod_h := resize(p1_head_delta * to_unsigned(JUDGE_Y, 12), 24);
               if p1_head_past = '0' then
                 head_y_i := JUDGE_Y - to_integer(shift_right(prod_h, TRAVEL_SHIFT));
