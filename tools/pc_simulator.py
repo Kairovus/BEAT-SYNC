@@ -20,19 +20,19 @@ from __future__ import annotations
 import argparse
 import binascii
 import csv
-import io
 import struct
-import sys
+import threading
 import time
 import tkinter as tk
-import wave
 from dataclasses import dataclass
 from pathlib import Path
 
 try:
-    import winsound
+    import miniaudio
+    import numpy as np
 except ImportError:
-    winsound = None
+    miniaudio = None
+    np = None
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BSYN_HEADER = struct.Struct("<4sHHIBBHIIiI24sII")
@@ -177,15 +177,119 @@ def load_bsyn(path: Path) -> tuple[list[SimNote], int]:
     return notes, duration_ms
 
 
-def pcm_to_wav_bytes(pcm_path: Path) -> bytes:
-    raw = pcm_path.read_bytes()
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as wf:
-        wf.setnchannels(2)
-        wf.setsampwidth(2)
-        wf.setframerate(AUDIO_RATE_HZ)
-        wf.writeframes(raw)
-    return buf.getvalue()
+class SimAudioEngine:
+    """Real-time 48,828 Hz stereo PCM + FPGA-style hitsound mixer using miniaudio."""
+
+    # Exact chime table matching rtl/audio_codec_tx.vhd (50 ms decayed square wave)
+    CHIME_PARAMS = {
+        "PERFECT": (880.0, 5500),
+        "GREAT": (660.0, 4800),
+        "GOOD": (523.25, 4000),
+        "MISS": (220.0, 3200),
+    }
+    TONE_SAMPLES = 2400
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._device = None
+        self._pcm = None
+        self._cursor = 0
+        self._playing_song = False
+        self._tone_rem = 0
+        self._tone_phase = 0.0
+        self._tone_inc = 0.0
+        self._tone_amp = 0
+        self.available = (miniaudio is not None) and (np is not None)
+
+        if self.available:
+            try:
+                self._device = miniaudio.PlaybackDevice(
+                    output_format=miniaudio.SampleFormat.SIGNED16,
+                    nchannels=2,
+                    sample_rate=AUDIO_RATE_HZ,
+                    buffersize_msec=30,
+                )
+                gen = self._stream_generator()
+                next(gen)
+                self._device.start(gen)
+            except Exception as exc:
+                print(f"[SimAudioEngine] audio init warning: {exc}")
+                self._device = None
+                self.available = False
+
+    def _stream_generator(self):
+        required = yield b""
+        while True:
+            with self._lock:
+                if self._playing_song and self._pcm is not None and self._cursor < len(self._pcm):
+                    end = min(len(self._pcm), self._cursor + required)
+                    chunk = self._pcm[self._cursor : end]
+                    self._cursor = end
+                    if len(chunk) < required:
+                        out = np.zeros((required, 2), dtype=np.int32)
+                        out[: len(chunk)] = chunk
+                    else:
+                        out = chunk.astype(np.int32)
+                else:
+                    out = np.zeros((required, 2), dtype=np.int32)
+
+                if self._tone_rem > 0:
+                    n = min(required, self._tone_rem)
+                    idx = np.arange(n, dtype=np.float64)
+                    phases = self._tone_phase + idx * self._tone_inc
+                    self._tone_phase = float((self._tone_phase + n * self._tone_inc) % 1.0)
+                    rem_arr = self._tone_rem - np.arange(n)
+                    self._tone_rem -= n
+                    # 3-step decay envelope matching rtl/audio_codec_tx.vhd
+                    env = np.where(
+                        rem_arr > 1600,
+                        self._tone_amp,
+                        np.where(rem_arr > 800, self._tone_amp >> 1, self._tone_amp >> 2),
+                    )
+                    wave_sq = np.where((phases % 1.0) < 0.5, env, -env).astype(np.int32)
+                    out[:n, 0] += wave_sq
+                    out[:n, 1] += wave_sq
+
+            clipped = np.clip(out, -32768, 32767).astype("<i2")
+            required = yield clipped.tobytes()
+
+    def start_song(self, pcm_path: Path | None) -> None:
+        pcm_arr = None
+        if pcm_path is not None and pcm_path.is_file() and np is not None:
+            raw = pcm_path.read_bytes()
+            n_frames = len(raw) // 4
+            if n_frames > 0:
+                pcm_arr = np.frombuffer(raw[: n_frames * 4], dtype="<i2").reshape(n_frames, 2).copy()
+        with self._lock:
+            self._pcm = pcm_arr
+            self._cursor = 0
+            self._playing_song = pcm_arr is not None
+
+    def stop_song(self) -> None:
+        with self._lock:
+            self._playing_song = False
+            self._cursor = 0
+            self._pcm = None
+
+    def trigger_chime(self, grade: str) -> None:
+        params = self.CHIME_PARAMS.get(grade)
+        if params is None:
+            return
+        freq, amp = params
+        with self._lock:
+            self._tone_rem = self.TONE_SAMPLES
+            self._tone_phase = 0.0
+            self._tone_inc = freq / float(AUDIO_RATE_HZ)
+            self._tone_amp = amp
+
+    def close(self) -> None:
+        self.stop_song()
+        if self._device is not None:
+            try:
+                self._device.close()
+            except Exception:
+                pass
+            self._device = None
 
 
 class BeatSyncSimulator:
@@ -276,7 +380,7 @@ class BeatSyncSimulator:
         self.max_combo = 0
         self.last_judgment = "NONE"
         self.judg_counts = {"PERFECT": 0, "GREAT": 0, "GOOD": 0, "MISS": 0}
-        self._wav_bytes: bytes | None = None
+        self.audio = SimAudioEngine()
 
         self.root.bind("<KeyPress>", self.on_key_press)
         self.root.bind("<KeyRelease>", self.on_key_release)
@@ -291,12 +395,10 @@ class BeatSyncSimulator:
         return y * self.scale
 
     def stop_audio(self) -> None:
-        if winsound is not None:
-            winsound.PlaySound(None, winsound.SND_PURGE)
-        self._wav_bytes = None
+        self.audio.stop_song()
 
     def on_close(self) -> None:
-        self.stop_audio()
+        self.audio.close()
         self.root.destroy()
 
     def on_switch_change(self) -> None:
@@ -380,6 +482,7 @@ class BeatSyncSimulator:
     def apply_judgment(self, grade: str) -> None:
         self.last_judgment = grade
         self.judg_counts[grade] += 1
+        self.audio.trigger_chime(grade)
         pts = {"PERFECT": 300, "GREAT": 200, "GOOD": 100, "MISS": 0}[grade]
         if grade == "MISS":
             self.combo = 0
@@ -453,10 +556,9 @@ class BeatSyncSimulator:
         self.lane_level = [False] * 4
         self.kbd_lanes = [False] * 4
 
-        if song.audio_path and winsound is not None:
+        if song.audio_path:
             try:
-                self._wav_bytes = pcm_to_wav_bytes(song.audio_path)
-                winsound.PlaySound(self._wav_bytes, winsound.SND_MEMORY | winsound.SND_ASYNC)
+                self.audio.start_song(song.audio_path)
             except Exception as exc:
                 self.error_msg = f"AUDIO ERR: {exc}"
 

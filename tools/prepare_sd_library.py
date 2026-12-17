@@ -62,6 +62,7 @@ def add_song_entry(
     title: str = "",
     artist: str = "",
     difficulty: str = "",
+    auto_audio: bool = False,
 ) -> dict[str, object]:
     song_id = f"song_{index:03d}"
     song_dir = sd_root / "BEATSYNC" / "songs" / song_id
@@ -70,9 +71,18 @@ def add_song_entry(
     chart_dst = song_dir / "chart.bsyn"
     if chart_src.suffix.lower() == ".osu":
         parsed = bsyn_convert.parse_beatmap(chart_src.read_text(encoding="utf-8-sig"))
+        if len(parsed.notes) > 4096:
+            raise ValueError(
+                f"{chart_src.name} has {len(parsed.notes)} notes, exceeding the 4096-note PL Chart BRAM limit."
+            )
+        hdr_audio = parsed.audio_name if len(parsed.audio_name.encode("utf-8")) <= 23 else "audio.pcm"
         chart_dst.write_bytes(
-            bsyn_convert.encode(parsed.notes, parsed.audio_name, parsed.duration_ms)
+            bsyn_convert.encode(parsed.notes, hdr_audio, parsed.duration_ms)
         )
+        if auto_audio and audio_src is None and parsed.audio_name:
+            cand_audio = chart_src.parent / parsed.audio_name
+            if cand_audio.is_file():
+                audio_src = cand_audio
         title = title or parsed.title or chart_src.stem
         artist = artist or parsed.artist or "Unknown Artist"
         difficulty = difficulty or parsed.version or "4K"
@@ -186,8 +196,11 @@ def main() -> None:
 
     for chart_arg, audio_arg in args.add:
         chart_path = Path(chart_arg)
-        audio_path = None if audio_arg == "-" else Path(audio_arg)
-        entries.append(add_song_entry(args.out, len(entries) + 1, chart_path, audio_path))
+        is_auto = audio_arg.lower() == "auto"
+        audio_path = None if (audio_arg == "-" or is_auto) else Path(audio_arg)
+        entries.append(
+            add_song_entry(args.out, len(entries) + 1, chart_path, audio_path, auto_audio=is_auto)
+        )
 
     if not entries:
         raise SystemExit("No songs specified. Use --sample-library and/or --add CHART AUDIO.")
