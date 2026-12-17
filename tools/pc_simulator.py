@@ -180,14 +180,16 @@ def load_bsyn(path: Path) -> tuple[list[SimNote], int]:
 class SimAudioEngine:
     """Real-time 48,828 Hz stereo PCM + FPGA-style hitsound mixer using miniaudio."""
 
-    # Exact chime table matching rtl/audio_codec_tx.vhd (50 ms decayed square wave)
+    # Exact chime table matching rtl/audio_codec_tx.vhd (smooth pure-sine + attack/exp-decay)
     CHIME_PARAMS = {
-        "PERFECT": (880.0, 5500),
-        "GREAT": (660.0, 4800),
-        "GOOD": (523.25, 4000),
-        "MISS": (220.0, 3200),
+        "PERFECT": (784.0, 2000),
+        "GREAT": (587.33, 1700),
+        "GOOD": (440.0, 1400),
+        "MISS": (164.81, 1000),
     }
-    TONE_SAMPLES = 2400
+    TONE_SAMPLES = 3072
+    ATTACK_SAMPLES = 64
+    DECAY_TAU = 512.0  # matches shift_right(env_q, 9) (~10.5 ms @ 48.8 kHz)
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -238,17 +240,17 @@ class SimAudioEngine:
                     idx = np.arange(n, dtype=np.float64)
                     phases = self._tone_phase + idx * self._tone_inc
                     self._tone_phase = float((self._tone_phase + n * self._tone_inc) % 1.0)
-                    rem_arr = self._tone_rem - np.arange(n)
+                    elapsed = (self.TONE_SAMPLES - self._tone_rem) + idx
                     self._tone_rem -= n
-                    # 3-step decay envelope matching rtl/audio_codec_tx.vhd
+                    # Smooth click-free linear attack + exponential decay matching rtl/audio_codec_tx.vhd
                     env = np.where(
-                        rem_arr > 1600,
-                        self._tone_amp,
-                        np.where(rem_arr > 800, self._tone_amp >> 1, self._tone_amp >> 2),
+                        elapsed < self.ATTACK_SAMPLES,
+                        self._tone_amp * ((elapsed + 1.0) / float(self.ATTACK_SAMPLES)),
+                        self._tone_amp * np.exp(-(elapsed - self.ATTACK_SAMPLES) / self.DECAY_TAU),
                     )
-                    wave_sq = np.where((phases % 1.0) < 0.5, env, -env).astype(np.int32)
-                    out[:n, 0] += wave_sq
-                    out[:n, 1] += wave_sq
+                    wave_sin = np.round(env * np.sin(2.0 * np.pi * phases)).astype(np.int32)
+                    out[:n, 0] += wave_sin
+                    out[:n, 1] += wave_sin
 
             clipped = np.clip(out, -32768, 32767).astype("<i2")
             required = yield clipped.tobytes()

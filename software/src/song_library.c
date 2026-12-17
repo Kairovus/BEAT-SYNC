@@ -319,15 +319,259 @@ uint32_t song_library_encode_time_bcd(uint32_t duration_ms)
            (s_ones & 0xFu);
 }
 
+static size_t format_u32_dec(char *dst, size_t cap, uint32_t val)
+{
+    char tmp[12];
+    size_t n = 0u;
+    size_t i;
+
+    if (dst == NULL || cap == 0u) {
+        return 0u;
+    }
+    if (val == 0u) {
+        tmp[n++] = '0';
+    } else {
+        while (val > 0u && n < sizeof(tmp)) {
+            tmp[n++] = (char)('0' + (val % 10u));
+            val /= 10u;
+        }
+    }
+    if (n >= cap) {
+        n = cap - 1u;
+    }
+    for (i = 0u; i < n; ++i) {
+        dst[i] = tmp[n - 1u - i];
+    }
+    dst[n] = '\0';
+    return n;
+}
+
+static size_t append_str(char *dst, size_t cap, size_t pos, const char *s)
+{
+    if (dst == NULL || s == NULL || cap == 0u) {
+        return pos;
+    }
+    while (*s != '\0' && pos + 1u < cap) {
+        dst[pos++] = *s++;
+    }
+    dst[pos] = '\0';
+    return pos;
+}
+
+song_lib_status_t song_library_parse_highscores(
+    const char *csv_text,
+    size_t csv_len,
+    song_library_t *lib)
+{
+    size_t pos = 0u;
+    int first_nonempty = 1;
+
+    if (csv_text == NULL || lib == NULL) {
+        return SONG_LIB_ERR_NULL_ARG;
+    }
+
+    if (csv_len >= 3u &&
+        (uint8_t)csv_text[0] == 0xEFu &&
+        (uint8_t)csv_text[1] == 0xBBu &&
+        (uint8_t)csv_text[2] == 0xBFu) {
+        pos = 3u;
+    }
+
+    while (pos < csv_len) {
+        const char *line_start = csv_text + pos;
+        const char *line_end;
+        const char *trim_s;
+        const char *trim_e;
+        const char *fields_s[3];
+        const char *fields_e[3];
+        size_t field_idx = 0u;
+        const char *p;
+        char id_buf[BEAT_SYNC_ID_MAX];
+        uint32_t hs = 0u;
+        uint32_t bc = 0u;
+        uint32_t i;
+
+        while (pos < csv_len && csv_text[pos] != '\n') {
+            pos++;
+        }
+        line_end = csv_text + pos;
+        if (pos < csv_len && csv_text[pos] == '\n') {
+            pos++;
+        }
+
+        trim_s = line_start;
+        trim_e = line_end;
+        trim_span(&trim_s, &trim_e);
+        if (trim_s >= trim_e || *trim_s == '#') {
+            continue;
+        }
+
+        if (first_nonempty) {
+            first_nonempty = 0;
+            if ((size_t)(trim_e - trim_s) >= 3u && ascii_starts_with_ci(trim_s, "id,")) {
+                continue;
+            }
+        }
+
+        p = trim_s;
+        fields_s[0] = p;
+        while (p < trim_e && field_idx < 2u) {
+            if (*p == ',') {
+                fields_e[field_idx] = p;
+                field_idx++;
+                fields_s[field_idx] = p + 1;
+            }
+            p++;
+        }
+        fields_e[field_idx] = trim_e;
+        if (field_idx < 1u) {
+            continue;
+        }
+
+        copy_trimmed(id_buf, sizeof(id_buf), fields_s[0], fields_e[0]);
+        if (id_buf[0] == '\0' || !parse_u32_span(fields_s[1], fields_e[1], &hs)) {
+            continue;
+        }
+        if (field_idx >= 2u) {
+            if (!parse_u32_span(fields_s[2], fields_e[2], &bc)) {
+                bc = 0u;
+            }
+        }
+
+        for (i = 0u; i < lib->count; ++i) {
+            if (strcmp(lib->songs[i].id, id_buf) == 0) {
+                if (hs > lib->songs[i].high_score) {
+                    lib->songs[i].high_score = hs;
+                }
+                if (bc > lib->songs[i].best_combo) {
+                    lib->songs[i].best_combo = bc;
+                }
+                break;
+            }
+        }
+    }
+
+    return SONG_LIB_OK;
+}
+
+size_t song_library_format_highscores(
+    const song_library_t *lib,
+    char *out_buf,
+    size_t out_cap)
+{
+    size_t pos = 0u;
+    uint32_t i;
+
+    if (lib == NULL || out_buf == NULL || out_cap == 0u) {
+        return 0u;
+    }
+
+    out_buf[0] = '\0';
+    pos = append_str(out_buf, out_cap, pos, "id,high_score,best_combo\r\n");
+
+    for (i = 0u; i < lib->count; ++i) {
+        char num_buf[16];
+        const song_entry_t *s = &lib->songs[i];
+        if (s->id[0] == '\0' || (s->high_score == 0u && s->best_combo == 0u)) {
+            continue;
+        }
+        pos = append_str(out_buf, out_cap, pos, s->id);
+        pos = append_str(out_buf, out_cap, pos, ",");
+        (void)format_u32_dec(num_buf, sizeof(num_buf), s->high_score);
+        pos = append_str(out_buf, out_cap, pos, num_buf);
+        pos = append_str(out_buf, out_cap, pos, ",");
+        (void)format_u32_dec(num_buf, sizeof(num_buf), s->best_combo);
+        pos = append_str(out_buf, out_cap, pos, num_buf);
+        pos = append_str(out_buf, out_cap, pos, "\r\n");
+    }
+
+    return pos;
+}
+
+int song_library_update_highscore(
+    song_entry_t *song,
+    uint32_t score,
+    uint32_t max_combo)
+{
+    int improved = 0;
+
+    if (song == NULL) {
+        return 0;
+    }
+    if (score > song->high_score) {
+        song->high_score = score;
+        improved = 1;
+    }
+    if (max_combo > song->best_combo) {
+        song->best_combo = max_combo;
+        improved = 1;
+    }
+    return improved;
+}
+
+void song_library_format_artist_with_hs(
+    const song_entry_t *song,
+    char *out_buf,
+    size_t out_cap)
+{
+    char hs_tag[16];
+    char num_buf[12];
+    size_t hs_len;
+    size_t artist_len;
+    size_t max_artist;
+    size_t target_width = 31u; /* Leave 1-char right margin in 32-char MENU_ARTIST row */
+    size_t i;
+
+    if (out_buf == NULL || out_cap == 0u) {
+        return;
+    }
+    if (song == NULL) {
+        out_buf[0] = '\0';
+        return;
+    }
+
+    if (out_cap - 1u < target_width) {
+        target_width = out_cap - 1u;
+    }
+
+    hs_tag[0] = 'H';
+    hs_tag[1] = 'I';
+    hs_tag[2] = ':';
+    hs_tag[3] = '\0';
+    (void)format_u32_dec(num_buf, sizeof(num_buf), song->high_score);
+    (void)append_str(hs_tag, sizeof(hs_tag), 3u, num_buf);
+    hs_len = strlen(hs_tag);
+
+    if (hs_len >= target_width) {
+        copy_trimmed(out_buf, out_cap, hs_tag, hs_tag + hs_len);
+        return;
+    }
+
+    max_artist = (target_width > hs_len + 2u) ? (target_width - hs_len - 2u) : 0u;
+    artist_len = strlen(song->artist);
+    if (artist_len > max_artist) {
+        artist_len = max_artist;
+    }
+
+    for (i = 0u; i < target_width; ++i) {
+        out_buf[i] = ' ';
+    }
+    if (artist_len > 0u) {
+        memcpy(out_buf, song->artist, artist_len);
+    }
+    memcpy(out_buf + (target_width - hs_len), hs_tag, hs_len);
+    out_buf[target_width] = '\0';
+}
+
 #ifndef BSYN_NO_FATFS
-static char g_manifest_buf[8192];
+static char g_manifest_buf[8192] __attribute__((aligned(64)));
+static FIL g_manifest_fil __attribute__((aligned(64)));
 
 song_lib_status_t song_library_load_from_sd(
     const char *manifest_path,
     song_library_t *lib)
 {
-    FIL file;
-    UINT got = 0u;
+    UINT total_got = 0u;
     FSIZE_t fsize;
     size_t to_read;
 
@@ -335,24 +579,110 @@ song_lib_status_t song_library_load_from_sd(
         return SONG_LIB_ERR_NULL_ARG;
     }
 
-    if (f_open(&file, manifest_path, FA_READ) != FR_OK) {
+    if (f_open(&g_manifest_fil, manifest_path, FA_READ) != FR_OK) {
         return SONG_LIB_ERR_IO;
     }
 
-    fsize = f_size(&file);
+    fsize = f_size(&g_manifest_fil);
     to_read = (fsize > (FSIZE_t)(sizeof(g_manifest_buf) - 1u))
                   ? (sizeof(g_manifest_buf) - 1u)
                   : (size_t)fsize;
 
-    if (to_read > 0u) {
-        if (f_read(&file, g_manifest_buf, (UINT)to_read, &got) != FR_OK) {
-            f_close(&file);
+    /* Read in 256-byte chunks so FatFs uses single-sector CMD17 transfers cleanly. */
+    while (total_got < (UINT)to_read) {
+        UINT chunk = (UINT)to_read - total_got;
+        UINT got = 0u;
+        if (chunk > 256u) {
+            chunk = 256u;
+        }
+        if (f_read(&g_manifest_fil, g_manifest_buf + total_got, chunk, &got) != FR_OK) {
+            f_close(&g_manifest_fil);
             return SONG_LIB_ERR_IO;
         }
+        if (got == 0u) {
+            break;
+        }
+        total_got += got;
     }
-    f_close(&file);
-    g_manifest_buf[got] = '\0';
+    f_close(&g_manifest_fil);
+    g_manifest_buf[total_got] = '\0';
 
-    return song_library_parse_manifest(g_manifest_buf, (size_t)got, lib);
+    return song_library_parse_manifest(g_manifest_buf, (size_t)total_got, lib);
+}
+
+song_lib_status_t song_library_load_highscores_from_sd(
+    const char *scores_path,
+    song_library_t *lib)
+{
+    UINT total_got = 0u;
+    FSIZE_t fsize;
+    size_t to_read;
+
+    if (scores_path == NULL || lib == NULL) {
+        return SONG_LIB_ERR_NULL_ARG;
+    }
+
+    if (f_open(&g_manifest_fil, scores_path, FA_READ) != FR_OK) {
+        return SONG_LIB_ERR_IO;
+    }
+
+    fsize = f_size(&g_manifest_fil);
+    to_read = (fsize > (FSIZE_t)(sizeof(g_manifest_buf) - 1u))
+                  ? (sizeof(g_manifest_buf) - 1u)
+                  : (size_t)fsize;
+
+    while (total_got < (UINT)to_read) {
+        UINT chunk = (UINT)to_read - total_got;
+        UINT got = 0u;
+        if (chunk > 256u) {
+            chunk = 256u;
+        }
+        if (f_read(&g_manifest_fil, g_manifest_buf + total_got, chunk, &got) != FR_OK) {
+            f_close(&g_manifest_fil);
+            return SONG_LIB_ERR_IO;
+        }
+        if (got == 0u) {
+            break;
+        }
+        total_got += got;
+    }
+    f_close(&g_manifest_fil);
+    g_manifest_buf[total_got] = '\0';
+
+    return song_library_parse_highscores(g_manifest_buf, (size_t)total_got, lib);
+}
+
+song_lib_status_t song_library_save_highscores_to_sd(
+    const char *scores_path,
+    const song_library_t *lib)
+{
+    size_t total_len;
+    size_t total_written = 0u;
+
+    if (scores_path == NULL || lib == NULL) {
+        return SONG_LIB_ERR_NULL_ARG;
+    }
+
+    total_len = song_library_format_highscores(lib, g_manifest_buf, sizeof(g_manifest_buf));
+    if (f_open(&g_manifest_fil, scores_path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) {
+        return SONG_LIB_ERR_IO;
+    }
+
+    while (total_written < total_len) {
+        UINT chunk = (UINT)(total_len - total_written);
+        UINT bw = 0u;
+        if (chunk > 256u) {
+            chunk = 256u;
+        }
+        if (f_write(&g_manifest_fil, g_manifest_buf + total_written, chunk, &bw) != FR_OK || bw != chunk) {
+            f_close(&g_manifest_fil);
+            return SONG_LIB_ERR_IO;
+        }
+        total_written += (size_t)bw;
+    }
+
+    (void)f_sync(&g_manifest_fil);
+    f_close(&g_manifest_fil);
+    return SONG_LIB_OK;
 }
 #endif

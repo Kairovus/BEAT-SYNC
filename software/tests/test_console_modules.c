@@ -321,18 +321,81 @@ static void test_hid_keyboard_chords_holds_disconnect(void)
           "disconnect must immediately release all held lanes");
 }
 
+/* =========================================================================
+ * 4. Per-Song High Score Persistence & Menu Display Formatting Tests
+ * ========================================================================= */
+static void test_highscores_roundtrip_and_display(void)
+{
+    const char *manifest_csv =
+        "id,title,artist,difficulty,duration_ms,chart_path,audio_path\n"
+        "song_001,DEMO 4K,BEAT//SYNC,TUTORIAL,8000,songs/song_001/chart.bsyn,\n"
+        "song_002,Schur,w_tre respect for AT&HU,Normal,100815,songs/song_002/chart.bsyn,songs/song_002/audio.pcm\n";
+    song_library_t lib;
+    song_library_t lib_reload;
+    char csv_out[1024];
+    char artist_row[33];
+    size_t csv_len;
+
+    CHECK(song_library_parse_manifest(manifest_csv, strlen(manifest_csv), &lib) == SONG_LIB_OK,
+          "manifest parse failed");
+    CHECK(lib.songs[0].high_score == 0u && lib.songs[0].best_combo == 0u,
+          "initial high score must be 0");
+
+    /* Update records */
+    CHECK(song_library_update_highscore(&lib.songs[0], 12500u, 22u) == 1,
+          "first score must improve high score");
+    CHECK(song_library_update_highscore(&lib.songs[0], 9000u, 15u) == 0,
+          "lower score and combo must not improve record");
+    CHECK(lib.songs[0].high_score == 12500u && lib.songs[0].best_combo == 22u,
+          "lower run must not overwrite record");
+    CHECK(song_library_update_highscore(&lib.songs[0], 10000u, 30u) == 1,
+          "higher combo alone must update best_combo");
+    CHECK(lib.songs[0].high_score == 12500u && lib.songs[0].best_combo == 30u,
+          "best_combo must update independently while keeping higher score");
+
+    /* Format CSV and round-trip parse into fresh library */
+    csv_len = song_library_format_highscores(&lib, csv_out, sizeof(csv_out));
+    CHECK(csv_len > 0u && strstr(csv_out, "song_001,12500,30") != NULL,
+          "formatted highscores CSV missing song_001 record");
+    CHECK(strstr(csv_out, "song_002") == NULL,
+          "zero-score songs should be omitted from scores.csv");
+
+    CHECK(song_library_parse_manifest(manifest_csv, strlen(manifest_csv), &lib_reload) == SONG_LIB_OK,
+          "reload manifest parse failed");
+    CHECK(song_library_parse_highscores(csv_out, csv_len, &lib_reload) == SONG_LIB_OK,
+          "parse_highscores roundtrip failed");
+    CHECK(lib_reload.songs[0].high_score == 12500u && lib_reload.songs[0].best_combo == 30u,
+          "reloaded song_001 high score mismatch");
+    CHECK(lib_reload.songs[1].high_score == 0u,
+          "reloaded song_002 high score must stay 0");
+
+    /* Display row formatting (31 chars + NUL, fits 32-char MENU_ARTIST) */
+    song_library_format_artist_with_hs(&lib_reload.songs[0], artist_row, sizeof(artist_row));
+    CHECK(strlen(artist_row) == 31u, "artist_row width must be 31 chars");
+    CHECK(strncmp(artist_row, "BEAT//SYNC", 10u) == 0, "artist must remain left-aligned");
+    CHECK(strcmp(artist_row + 23, "HI:12500") == 0, "HI:12500 must be right-aligned");
+
+    /* Long artist + 7-digit score must truncate cleanly with >=2 spaces gap */
+    lib_reload.songs[1].high_score = 1234567u;
+    song_library_format_artist_with_hs(&lib_reload.songs[1], artist_row, sizeof(artist_row));
+    CHECK(strlen(artist_row) == 31u, "long artist row must stay 31 chars");
+    CHECK(strcmp(artist_row + 21, "HI:1234567") == 0, "HI:1234567 must be right-aligned");
+    CHECK(artist_row[19] == ' ' && artist_row[20] == ' ', "must keep 2 spaces before HI:");
+}
+
 int main(void)
 {
     test_manifest_parsing();
     test_sd_audio_streaming_and_wraparound();
     test_sd_audio_errors_and_underrun();
     test_hid_keyboard_chords_holds_disconnect();
+    test_highscores_roundtrip_and_display();
 
     if (g_failures != 0) {
         fprintf(stderr, "FAILED: %d console module test(s) failed.\n", g_failures);
         return 1;
     }
 
-    printf("PASS: song_library, sd_audio_stream (ring wrap/EOF/errors/underrun), and hid_keyboard (chords/holds/rollover/disconnect)\n");
+    printf("PASS: song_library (manifest+highscores), sd_audio_stream (ring wrap/EOF/errors/underrun), and hid_keyboard (chords/holds/rollover/disconnect)\n");
     return 0;
 }

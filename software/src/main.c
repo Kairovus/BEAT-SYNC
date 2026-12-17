@@ -71,14 +71,44 @@ typedef enum {
     APP_RESULTS = 2
 } app_state_t;
 
-/* Static buffers — zero dynamic memory allocation. */
-static FATFS g_sd_fs;
+/* Static buffers — zero dynamic memory allocation, 64-byte cache-line aligned for ADMA2 DMA. */
+static FATFS g_sd_fs __attribute__((aligned(64)));
+static FIL g_aux_file __attribute__((aligned(64)));
 static int g_sd_mounted = 0;
 static song_library_t g_library;
-static uint8_t g_chart_buffer[BEAT_SYNC_CHART_BUF_BYTES];
-static uint32_t g_audio_ring[SD_AUDIO_RING_SAMPLES];
-static sd_audio_stream_t g_audio_stream;
+static uint8_t g_chart_buffer[BEAT_SYNC_CHART_BUF_BYTES] __attribute__((aligned(64)));
+static uint32_t g_audio_ring[SD_AUDIO_RING_SAMPLES] __attribute__((aligned(64)));
+static sd_audio_stream_t g_audio_stream __attribute__((aligned(64)));
 static zynq_ehci_kbd_t g_usb_kbd;
+static uint32_t g_active_song_idx = 0u;
+
+/* Zynq-7000 SLCR & SDIO0 diagnostic/reset registers. */
+#define ZYNQ_SLCR_LOCK_ADDR       0xF8000004u
+#define ZYNQ_SLCR_UNLOCK_ADDR     0xF8000008u
+#define ZYNQ_SLCR_SDIO_RST_ADDR   0xF8000218u
+#define ZYNQ_SLCR_BOOT_MODE_ADDR  0xF800025Cu
+#define ZYNQ_SD0_PSR_ADDR         0xE0100024u
+
+static void format_hex8(char *dst, uint32_t v)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    int i;
+    for (i = 0; i < 8; ++i) {
+        dst[i] = hex[(v >> (28 - (i * 4))) & 0xFu];
+    }
+    dst[8] = '\0';
+}
+
+static void reset_sd0_controller_slcr(void)
+{
+    Xil_Out32((UINTPTR)ZYNQ_SLCR_UNLOCK_ADDR, 0x0000DF0Du);
+    Xil_Out32((UINTPTR)ZYNQ_SLCR_SDIO_RST_ADDR, 0x00000011u);
+    usleep(1000);
+    Xil_Out32((UINTPTR)ZYNQ_SLCR_SDIO_RST_ADDR, 0x00000000u);
+    Xil_Out32((UINTPTR)ZYNQ_SLCR_LOCK_ADDR, 0x0000767Bu);
+    /* Give SD0 card-detect debounce logic time to settle after reset. */
+    usleep(20000);
+}
 
 /* Optional JTAG DDR3 staged song override (dev workflow). */
 static int g_has_jtag_song = 0;
@@ -118,8 +148,8 @@ static void wait_audio_codec_ready(void)
     while (waited_ms < 250u) {
         uint32_t st = ps_read_reg32(NULL, BEAT_SYNC_AUDIO_FIFO_STATUS);
         if ((st & BEAT_SYNC_AUDIO_INIT_DONE) != 0u) {
-            xil_printf("SSM2603 codec ready (err=%lu)\r\n",
-                       (unsigned long)((st & BEAT_SYNC_AUDIO_INIT_ERR) != 0u));
+            xil_printf("SSM2603 codec ready (err=%u)\r\n",
+                       (unsigned int)((st & BEAT_SYNC_AUDIO_INIT_ERR) != 0u));
             return;
         }
         usleep(1000);
@@ -155,6 +185,32 @@ static void push_usb_kbd_to_pl(void)
     ps_write_reg32(NULL, BEAT_SYNC_KBD_LANES, val);
 }
 
+static void publish_boot_status(const char *title, const char *artist, const char *diff)
+{
+    uint32_t words[BEAT_SYNC_MENU_TITLE_WORDS];
+    uint32_t ctrl;
+    size_t i;
+
+    song_library_pack_menu_text(title, words, BEAT_SYNC_MENU_TITLE_WORDS);
+    for (i = 0u; i < BEAT_SYNC_MENU_TITLE_WORDS; ++i) {
+        ps_write_reg32(NULL, BEAT_SYNC_MENU_TITLE_BASE + (uint32_t)(i * 4u), words[i]);
+    }
+
+    song_library_pack_menu_text(artist, words, BEAT_SYNC_MENU_ARTIST_WORDS);
+    for (i = 0u; i < BEAT_SYNC_MENU_ARTIST_WORDS; ++i) {
+        ps_write_reg32(NULL, BEAT_SYNC_MENU_ARTIST_BASE + (uint32_t)(i * 4u), words[i]);
+    }
+
+    song_library_pack_menu_text(diff, words, BEAT_SYNC_MENU_DIFF_WORDS);
+    for (i = 0u; i < BEAT_SYNC_MENU_DIFF_WORDS; ++i) {
+        ps_write_reg32(NULL, BEAT_SYNC_MENU_DIFF_BASE + (uint32_t)(i * 4u), words[i]);
+    }
+
+    ps_write_reg32(NULL, BEAT_SYNC_MENU_TIME_INFO, 0u);
+    ctrl = ((BEAT_SYNC_UI_MODE_LOADING & 0x7u) << BEAT_SYNC_MENU_MODE_SHIFT);
+    ps_write_reg32(NULL, BEAT_SYNC_MENU_CTRL, ctrl);
+}
+
 static void publish_menu_metadata(
     uint32_t ui_mode,
     uint32_t selected_idx,
@@ -166,12 +222,14 @@ static void publish_menu_metadata(
     size_t i;
 
     if (song != NULL) {
+        char artist_with_hs[BEAT_SYNC_ARTIST_MAX + 1u];
         song_library_pack_menu_text(song->title, words, BEAT_SYNC_MENU_TITLE_WORDS);
         for (i = 0u; i < BEAT_SYNC_MENU_TITLE_WORDS; ++i) {
             ps_write_reg32(NULL, BEAT_SYNC_MENU_TITLE_BASE + (uint32_t)(i * 4u), words[i]);
         }
 
-        song_library_pack_menu_text(song->artist, words, BEAT_SYNC_MENU_ARTIST_WORDS);
+        song_library_format_artist_with_hs(song, artist_with_hs, sizeof(artist_with_hs));
+        song_library_pack_menu_text(artist_with_hs, words, BEAT_SYNC_MENU_ARTIST_WORDS);
         for (i = 0u; i < BEAT_SYNC_MENU_ARTIST_WORDS; ++i) {
             ps_write_reg32(NULL, BEAT_SYNC_MENU_ARTIST_BASE + (uint32_t)(i * 4u), words[i]);
         }
@@ -225,16 +283,16 @@ static void check_jtag_staging(void)
             g_jtag_chart_ptr = (const uint8_t *)BEAT_SYNC_JTAG_CHART_ADDR;
             g_jtag_chart_bytes = (size_t)staged_chart_bytes;
             g_has_jtag_song = 1;
-            xil_printf("JTAG DDR3 chart staged (%lu bytes)\r\n",
-                       (unsigned long)g_jtag_chart_bytes);
+            xil_printf("JTAG DDR3 chart staged (%u bytes)\r\n",
+                       (unsigned int)g_jtag_chart_bytes);
         }
 
         if (staged_audio_samps > 0u && staged_audio_samps <= BEAT_SYNC_MAX_AUDIO_SAMPS) {
             Xil_DCacheInvalidateRange((INTPTR)BEAT_SYNC_JTAG_AUDIO_ADDR, staged_audio_samps * 4u);
             g_jtag_audio_ptr = (const uint32_t *)BEAT_SYNC_JTAG_AUDIO_ADDR;
             g_jtag_audio_samps = staged_audio_samps;
-            xil_printf("JTAG DDR3 PCM staged (%lu stereo samples @ 48828 Hz)\r\n",
-                       (unsigned long)g_jtag_audio_samps);
+            xil_printf("JTAG DDR3 PCM staged (%u stereo samples @ 48828 Hz)\r\n",
+                       (unsigned int)g_jtag_audio_samps);
         }
     }
 }
@@ -260,51 +318,68 @@ static uint32_t init_sd_and_library(void)
 {
     FRESULT res;
     song_lib_status_t lib_st;
+    char psr_hex[16];
+    char diff_buf[16];
+    uint32_t psr;
 
     song_library_init(&g_library);
 
-    res = f_mount(&g_sd_fs, "0:", 1);
+    publish_boot_status("BOOTING BEAT//SYNC", "STEP 2A: SD0 SLCR RESET", "SD0 RST");
+    reset_sd0_controller_slcr();
+
+    psr = Xil_In32((UINTPTR)ZYNQ_SD0_PSR_ADDR);
+    format_hex8(psr_hex, psr);
+    strcpy(diff_buf, "P:");
+    strcat(diff_buf, psr_hex);
+    publish_boot_status("BOOTING BEAT//SYNC", "STEP 2B: F_MOUNT 0:/", diff_buf);
+
+    res = f_mount(&g_sd_fs, "0:/", 1);
     if (res != FR_OK) {
         g_sd_mounted = 0;
-        xil_printf("SD mount failed (FRESULT=%d); adding embedded demo fallback\r\n", (int)res);
+        xil_printf("SD mount failed (FRESULT=%d, PSR=0x%08x); adding embedded demo fallback\r\n",
+                   (int)res, (unsigned int)psr);
         add_embedded_demo_entry();
         return BEAT_SYNC_UI_ERR_NO_SD;
     }
 
     g_sd_mounted = 1;
+    publish_boot_status("BOOTING BEAT//SYNC", "STEP 2C: READ MANIFEST", "OPEN+RD");
     lib_st = song_library_load_from_sd(BEAT_SYNC_MANIFEST_PATH, &g_library);
+    publish_boot_status("BOOTING BEAT//SYNC", "STEP 2D: MANIFEST DONE",
+                        (lib_st == SONG_LIB_OK) ? "LIB OK" : "LIB ERR");
     if (lib_st == SONG_LIB_OK && g_library.count > 0u) {
         uint32_t i;
-        xil_printf("SD library loaded: %lu songs from %s\r\n",
-                   (unsigned long)g_library.count, BEAT_SYNC_MANIFEST_PATH);
+        if (song_library_load_highscores_from_sd(BEAT_SYNC_HIGHSCORES_PATH, &g_library) == SONG_LIB_OK) {
+            xil_printf("High scores loaded from %s\r\n", BEAT_SYNC_HIGHSCORES_PATH);
+        }
+        xil_printf("SD library loaded: %u songs from %s\r\n",
+                   (unsigned int)g_library.count, BEAT_SYNC_MANIFEST_PATH);
         for (i = 0u; i < g_library.count; ++i) {
-            xil_printf("  [%lu] %s - %s (%s, %lu ms)\r\n",
-                       (unsigned long)i,
+            xil_printf("  [%u] %s - %s (%s, %u ms, HI=%u)\r\n",
+                       (unsigned int)i,
                        g_library.songs[i].title,
                        g_library.songs[i].artist,
                        g_library.songs[i].difficulty,
-                       (unsigned long)g_library.songs[i].duration_ms);
+                       (unsigned int)g_library.songs[i].duration_ms,
+                       (unsigned int)g_library.songs[i].high_score);
         }
         return BEAT_SYNC_UI_ERR_NONE;
     }
 
     /* Legacy single-file SD fallback: 0:/song.bsyn */
-    {
-        FIL legacy_f;
-        if (f_open(&legacy_f, "0:/song.bsyn", FA_READ) == FR_OK) {
-            song_entry_t *e = &g_library.songs[g_library.count++];
-            f_close(&legacy_f);
-            memset(e, 0, sizeof(*e));
-            strcpy(e->id, "sd_legacy");
-            strcpy(e->title, "SD SONG");
-            strcpy(e->artist, "MICROSD");
-            strcpy(e->difficulty, "4K");
-            e->duration_ms = 0u;
-            strcpy(e->chart_path, "0:/song.bsyn");
-            strcpy(e->audio_path, "0:/song.pcm");
-            xil_printf("No manifest.csv; using legacy 0:/song.bsyn\r\n");
-            return BEAT_SYNC_UI_ERR_NONE;
-        }
+    if (f_open(&g_aux_file, "0:/song.bsyn", FA_READ) == FR_OK) {
+        song_entry_t *e = &g_library.songs[g_library.count++];
+        f_close(&g_aux_file);
+        memset(e, 0, sizeof(*e));
+        strcpy(e->id, "sd_legacy");
+        strcpy(e->title, "SD SONG");
+        strcpy(e->artist, "MICROSD");
+        strcpy(e->difficulty, "4K");
+        e->duration_ms = 0u;
+        strcpy(e->chart_path, "0:/song.bsyn");
+        strcpy(e->audio_path, "0:/song.pcm");
+        xil_printf("No manifest.csv; using legacy 0:/song.bsyn\r\n");
+        return BEAT_SYNC_UI_ERR_NONE;
     }
 
     xil_printf("SD mounted, but %s missing/empty (status=%d); using embedded demo fallback\r\n",
@@ -338,17 +413,16 @@ static uint32_t load_and_start_song(
         chart_ptr = g_jtag_chart_ptr;
         chart_len = g_jtag_chart_bytes;
     } else {
-        FIL chart_file;
         bsyn_status_t rd_st;
         if (!g_sd_mounted) {
             return BEAT_SYNC_UI_ERR_NO_SD;
         }
-        if (f_open(&chart_file, song->chart_path, FA_READ) != FR_OK) {
+        if (f_open(&g_aux_file, song->chart_path, FA_READ) != FR_OK) {
             xil_printf("ERROR: unable to open chart %s\r\n", song->chart_path);
             return BEAT_SYNC_UI_ERR_BAD_CHART;
         }
-        rd_st = bsyn_read_file_all(&chart_file, g_chart_buffer, sizeof(g_chart_buffer), &chart_len);
-        f_close(&chart_file);
+        rd_st = bsyn_read_file_all(&g_aux_file, g_chart_buffer, sizeof(g_chart_buffer), &chart_len);
+        f_close(&g_aux_file);
         if (rd_st != BSYN_OK) {
             xil_printf("ERROR: reading chart %s failed (%d)\r\n", song->chart_path, (int)rd_st);
             return BEAT_SYNC_UI_ERR_SD_READ;
@@ -386,16 +460,17 @@ static uint32_t load_and_start_song(
     }
 
     /* 5. Switch HDMI renderer to gameplay view and start synchronized playback. */
+    g_active_song_idx = selected_idx;
     publish_menu_metadata(BEAT_SYNC_UI_MODE_GAMEPLAY, selected_idx, BEAT_SYNC_UI_ERR_NONE, song);
     clear_hw_btn_latches();
     (void)hid_keyboard_consume_menu_edges(&g_usb_kbd.hid);
     ps_write_reg32(NULL, BEAT_SYNC_CONTROL, BEAT_SYNC_CONTROL_START);
 
-    xil_printf("PLAYING [%lu] %s (%lu notes, %lu ms, audio=%s)\r\n",
-               (unsigned long)selected_idx,
+    xil_printf("PLAYING [%u] %s (%u notes, %u ms, audio=%s)\r\n",
+               (unsigned int)selected_idx,
                song->title,
-               (unsigned long)header.note_count,
-               (unsigned long)header.duration_ms,
+               (unsigned int)header.note_count,
+               (unsigned int)header.duration_ms,
                g_audio_stream.active ? song->audio_path : "hitsound-only");
     return BEAT_SYNC_UI_ERR_NONE;
 }
@@ -412,12 +487,20 @@ int main(void)
     uint32_t last_published_err = 0xFFFFFFFFu;
     int last_kbd_conn = -1;
 
+    /*
+     * Immediately switch HDMI out of the reset 4-lane view into the menu/loading
+     * overlay before touching UART, audio codec, SD, or USB0 peripherals.
+     */
+    ps_write_reg32(NULL, BEAT_SYNC_CONTROL, BEAT_SYNC_CONTROL_STOP | BEAT_SYNC_CONTROL_LOAD_BEGIN);
+    ps_write_reg32(NULL, BEAT_SYNC_KBD_LANES, 0u);
+    publish_boot_status("BOOTING BEAT//SYNC", "STEP 1: AUDIO CODEC", "INIT");
+
     xil_printf("\r\n=================================================\r\n");
     xil_printf("  BEAT//SYNC Standalone Console (Zybo Z7-10)\r\n");
-    xil_printf("  REGS=0x%08lx BRAM=0x%08lx USB0=0x%08lx\r\n",
-               (unsigned long)BEAT_SYNC_REGS_BASE,
-               (unsigned long)BEAT_SYNC_BRAM_BASE,
-               (unsigned long)BEAT_SYNC_USB0_BASE);
+    xil_printf("  REGS=0x%08x BRAM=0x%08x USB0=0x%08x\r\n",
+               (unsigned int)BEAT_SYNC_REGS_BASE,
+               (unsigned int)BEAT_SYNC_BRAM_BASE,
+               (unsigned int)BEAT_SYNC_USB0_BASE);
     xil_printf("=================================================\r\n");
 
     pl_io.ctx = NULL;
@@ -431,16 +514,13 @@ int main(void)
 
     sd_audio_stream_init(&g_audio_stream, g_audio_ring, SD_AUDIO_RING_SAMPLES);
 
-    /* Hold PL cleanly in MENU while initializing codec, USB0 host, and SD library. */
-    ps_write_reg32(NULL, BEAT_SYNC_CONTROL, BEAT_SYNC_CONTROL_STOP | BEAT_SYNC_CONTROL_LOAD_BEGIN);
-    ps_write_reg32(NULL, BEAT_SYNC_KBD_LANES, 0u);
     wait_audio_codec_ready();
 
-    /* Initialize bare-metal Zynq USB0 EHCI Host for USB HID Boot Keyboard (D/F/J/K). */
-    (void)zynq_ehci_kbd_init(&g_usb_kbd, (uintptr_t)BEAT_SYNC_USB0_BASE);
-
-    /* Preserve JTAG DDR3 staging path for fast development/debugging. */
-    check_jtag_staging();
+    /* Only check JTAG DDR3 staging when booted in JTAG mode (SLCR BOOT_MODE[3:0] == 0). */
+    publish_boot_status("BOOTING BEAT//SYNC", "STEP 2: MOUNTING SD", "INIT");
+    if ((Xil_In32((UINTPTR)ZYNQ_SLCR_BOOT_MODE_ADDR) & 0x0Fu) == 0u) {
+        check_jtag_staging();
+    }
     if (g_has_jtag_song) {
         song_entry_t *e;
         song_library_init(&g_library);
@@ -453,13 +533,19 @@ int main(void)
         e->duration_ms = (g_jtag_audio_samps > 0u) ? (uint32_t)((uint64_t)g_jtag_audio_samps * 1000u / 48828u) : 0u;
         strcpy(e->chart_path, "@jtag");
         strcpy(e->audio_path, (g_jtag_audio_samps > 0u) ? "@jtag" : "");
+    } else {
+        ui_error = init_sd_and_library();
+    }
 
-        ui_error = load_and_start_song(0u, e, &pl_io, &audio_pl_io);
+    /* Initialize bare-metal Zynq USB0 EHCI Host for USB HID Boot Keyboard (D/F/J/K). */
+    publish_boot_status("BOOTING BEAT//SYNC", "STEP 3: USB0 HOST", "INIT");
+    (void)zynq_ehci_kbd_init(&g_usb_kbd, (uintptr_t)BEAT_SYNC_USB0_BASE);
+
+    if (g_has_jtag_song) {
+        ui_error = load_and_start_song(0u, &g_library.songs[0], &pl_io, &audio_pl_io);
         if (ui_error == BEAT_SYNC_UI_ERR_NONE) {
             app_state = APP_PLAYING;
         }
-    } else {
-        ui_error = init_sd_and_library();
     }
 
     clear_hw_btn_latches();
@@ -567,15 +653,37 @@ int main(void)
                 uint32_t combo = combo_info & 0xFFFFu;
                 uint32_t max_combo = (combo_info >> 16) & 0xFFFFu;
 
-                xil_printf("RESULTS: SCORE=%lu COMBO=%lu MAX_COMBO=%lu | AUDIO_SAMPS=%lu UNDERRUNS=%lu | USB_MAX_POLL_US=%lu\r\n",
-                           (unsigned long)score,
-                           (unsigned long)combo,
-                           (unsigned long)max_combo,
-                           (unsigned long)g_audio_stream.samples_pushed,
-                           (unsigned long)g_audio_stream.underrun_count,
-                           (unsigned long)g_usb_kbd.max_poll_latency_us);
+                xil_printf("RESULTS: SCORE=%u COMBO=%u MAX_COMBO=%u | AUDIO_SAMPS=%u UNDERRUNS=%u | USB_MAX_POLL_US=%u\r\n",
+                           (unsigned int)score,
+                           (unsigned int)combo,
+                           (unsigned int)max_combo,
+                           (unsigned int)g_audio_stream.samples_pushed,
+                           (unsigned int)g_audio_stream.underrun_count,
+                           (unsigned int)g_usb_kbd.max_poll_latency_us);
 
                 sd_audio_stream_close(&g_audio_stream);
+
+                if (g_active_song_idx < g_library.count) {
+                    song_entry_t *played = &g_library.songs[g_active_song_idx];
+                    if (song_library_update_highscore(played, score, max_combo)) {
+                        if (g_sd_mounted && !g_has_jtag_song) {
+                            if (song_library_save_highscores_to_sd(BEAT_SYNC_HIGHSCORES_PATH, &g_library) == SONG_LIB_OK) {
+                                xil_printf("NEW HIGH SCORE saved (%s): HI=%u BEST_COMBO=%u\r\n",
+                                           played->id,
+                                           (unsigned int)played->high_score,
+                                           (unsigned int)played->best_combo);
+                            } else {
+                                xil_printf("WARNING: failed to save high scores to %s\r\n",
+                                           BEAT_SYNC_HIGHSCORES_PATH);
+                            }
+                        } else {
+                            xil_printf("NEW HIGH SCORE (RAM only): HI=%u BEST_COMBO=%u\r\n",
+                                       (unsigned int)played->high_score,
+                                       (unsigned int)played->best_combo);
+                        }
+                    }
+                }
+
                 clear_hw_btn_latches();
                 (void)hid_keyboard_consume_menu_edges(&g_usb_kbd.hid);
                 app_state = APP_RESULTS;

@@ -42,6 +42,7 @@ def main() -> None:
         )
         domain = platform.get_domain(name="standalone_ps7_cortexa9_0")
         domain.set_lib(lib_name="xilffs")
+        domain.set_config(option="lib", param="XILFFS_use_lfn", value="1", lib_name="xilffs")
         platform.build()
 
         xpfm = ws_dir / "beat_sync_plat" / "export" / "beat_sync_plat" / "beat_sync_plat.xpfm"

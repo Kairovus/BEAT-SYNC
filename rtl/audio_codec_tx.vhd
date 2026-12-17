@@ -41,7 +41,21 @@ entity audio_codec_tx is
 end entity;
 
 architecture rtl of audio_codec_tx is
-  constant TONE_SAMPLES : natural := 2400; -- ~50 ms chime per hit
+  constant TONE_SAMPLES   : natural := 3072; -- ~63 ms smooth decayed chime per hit
+  constant ATTACK_SAMPLES : natural := 64;   -- ~1.3 ms click-free linear fade-in
+
+  -- 64-entry half-step symmetric quarter-wave sine LUT (0..1023, 256-point full cycle)
+  type sine_lut_t is array (0 to 63) of natural range 0 to 1023;
+  constant SINE_QTR_LUT : sine_lut_t := (
+      13,   38,   63,   88,  113,  138,  163,  187,
+     212,  236,  261,  285,  309,  333,  356,  380,
+     403,  426,  449,  471,  493,  515,  537,  558,
+     579,  599,  619,  639,  659,  678,  696,  714,
+     732,  750,  766,  783,  799,  814,  829,  844,
+     858,  871,  884,  896,  908,  919,  930,  940,
+     950,  959,  967,  975,  983,  989,  995, 1001,
+    1006, 1010, 1014, 1017, 1019, 1021, 1022, 1023
+  );
 
   function sat_add16(a : signed(15 downto 0); b : signed(15 downto 0)) return signed is
     variable sum : signed(16 downto 0);
@@ -72,11 +86,12 @@ architecture rtl of audio_codec_tx is
 
   signal tone_active    : std_logic := '0';
   signal tone_samples_r : natural range 0 to TONE_SAMPLES := 0;
+  signal attack_rem_r   : natural range 0 to ATTACK_SAMPLES := 0;
   signal phase_acc      : unsigned(15 downto 0) := (others => '0');
-  signal phase_inc      : unsigned(15 downto 0) := to_unsigned(1180, 16); -- ~880 Hz @ 48.8 kHz
-  signal tone_amp       : signed(15 downto 0) := to_signed(6000, 16);
-  signal env_amp        : signed(15 downto 0);
-  signal synth_sample   : signed(15 downto 0);
+  signal phase_inc      : unsigned(15 downto 0) := to_unsigned(1052, 16); -- ~784 Hz (G5) @ 48.8 kHz
+  signal env_q          : unsigned(23 downto 0) := (others => '0'); -- Q16.8 envelope
+  signal attack_step_q  : unsigned(23 downto 0) := (others => '0');
+  signal synth_sample   : signed(15 downto 0) := (others => '0');
   signal mixed_left     : signed(15 downto 0);
   signal mixed_right    : signed(15 downto 0);
   signal tx_left        : signed(15 downto 0);
@@ -121,67 +136,113 @@ begin
   music_left  <= signed(fifo_rd_data(15 downto 0))  when (play_enable_i = '1' and fifo_rd_valid = '1') else (others => '0');
   music_right <= signed(fifo_rd_data(31 downto 16)) when (play_enable_i = '1' and fifo_rd_valid = '1') else (others => '0');
 
-  -- Minimal judgment-feedback chime mixed on top of song playback.
+  -- Smooth pure-sine judgment hitsound with click-free linear attack and exponential decay.
   process (clk_i)
+    variable decay_step : unsigned(23 downto 0);
+    variable qtr_idx    : natural range 0 to 63;
+    variable sine_mag   : unsigned(10 downto 0);
+    variable env_int    : unsigned(15 downto 0);
+    variable prod       : unsigned(26 downto 0);
+    variable mag_s16    : signed(15 downto 0);
   begin
     if rising_edge(clk_i) then
       if rst_i = '1' then
         tone_active    <= '0';
         tone_samples_r <= 0;
+        attack_rem_r   <= 0;
         phase_acc      <= (others => '0');
-        phase_inc      <= to_unsigned(1180, 16);
-        tone_amp       <= to_signed(6000, 16);
+        phase_inc      <= to_unsigned(1052, 16);
+        env_q          <= (others => '0');
+        attack_step_q  <= (others => '0');
+        synth_sample   <= (others => '0');
       else
         if judgment_valid_i = '1' then
           case judgment_code_i is
-            when "100" => -- J_PERFECT: 880 Hz
+            when "100" => -- J_PERFECT: soft 784 Hz (G5), peak ~2000
               tone_active    <= '1';
               tone_samples_r <= TONE_SAMPLES;
+              attack_rem_r   <= ATTACK_SAMPLES - 1;
               phase_acc      <= (others => '0');
-              phase_inc      <= to_unsigned(1180, 16);
-              tone_amp       <= to_signed(5500, 16);
-            when "011" => -- J_GREAT: 660 Hz
+              phase_inc      <= to_unsigned(1052, 16);
+              env_q          <= to_unsigned(2000 * 4, 24);
+              attack_step_q  <= to_unsigned(2000 * 4, 24);
+            when "011" => -- J_GREAT: soft 587 Hz (D5), peak ~1700
               tone_active    <= '1';
               tone_samples_r <= TONE_SAMPLES;
+              attack_rem_r   <= ATTACK_SAMPLES - 1;
               phase_acc      <= (others => '0');
-              phase_inc      <= to_unsigned(885, 16);
-              tone_amp       <= to_signed(4800, 16);
-            when "010" => -- J_GOOD: 523 Hz
+              phase_inc      <= to_unsigned(788, 16);
+              env_q          <= to_unsigned(1700 * 4, 24);
+              attack_step_q  <= to_unsigned(1700 * 4, 24);
+            when "010" => -- J_GOOD: soft 440 Hz (A4), peak ~1400
               tone_active    <= '1';
               tone_samples_r <= TONE_SAMPLES;
+              attack_rem_r   <= ATTACK_SAMPLES - 1;
               phase_acc      <= (others => '0');
-              phase_inc      <= to_unsigned(702, 16);
-              tone_amp       <= to_signed(4000, 16);
-            when "001" => -- J_MISS: 220 Hz low thud
+              phase_inc      <= to_unsigned(591, 16);
+              env_q          <= to_unsigned(1400 * 4, 24);
+              attack_step_q  <= to_unsigned(1400 * 4, 24);
+            when "001" => -- J_MISS: gentle 165 Hz (E3) muted thud, peak ~1000
               tone_active    <= '1';
               tone_samples_r <= TONE_SAMPLES;
+              attack_rem_r   <= ATTACK_SAMPLES - 1;
               phase_acc      <= (others => '0');
-              phase_inc      <= to_unsigned(295, 16);
-              tone_amp       <= to_signed(3200, 16);
+              phase_inc      <= to_unsigned(221, 16);
+              env_q          <= to_unsigned(1000 * 4, 24);
+              attack_step_q  <= to_unsigned(1000 * 4, 24);
             when others =>
               null;
           end case;
         elsif sample_tick = '1' and tone_active = '1' then
           phase_acc <= phase_acc + phase_inc;
+
+          if attack_rem_r > 0 then
+            attack_rem_r <= attack_rem_r - 1;
+            env_q        <= env_q + attack_step_q;
+          else
+            -- Smooth exponential decay: tau = 512 / 48828 Hz ~= 10.5 ms
+            decay_step := shift_right(env_q, 9);
+            if decay_step = 0 and env_q > 0 then
+              decay_step := to_unsigned(1, 24);
+            end if;
+            if env_q > decay_step then
+              env_q <= env_q - decay_step;
+            else
+              env_q <= (others => '0');
+            end if;
+          end if;
+
           if tone_samples_r <= 1 then
             tone_active    <= '0';
             tone_samples_r <= 0;
+            env_q          <= (others => '0');
           else
             tone_samples_r <= tone_samples_r - 1;
           end if;
         end if;
+
+        -- Quarter-wave symmetric sine lookup + envelope multiply (registered for timing)
+        if tone_active = '1' then
+          if phase_acc(14) = '0' then
+            qtr_idx := to_integer(phase_acc(13 downto 8));
+          else
+            qtr_idx := 63 - to_integer(phase_acc(13 downto 8));
+          end if;
+          sine_mag := to_unsigned(SINE_QTR_LUT(qtr_idx), 11);
+          env_int  := env_q(23 downto 8);
+          prod     := env_int * sine_mag;
+          mag_s16  := signed(resize(shift_right(prod, 10), 16));
+          if phase_acc(15) = '0' then
+            synth_sample <= mag_s16;
+          else
+            synth_sample <= -mag_s16;
+          end if;
+        else
+          synth_sample <= (others => '0');
+        end if;
       end if;
     end if;
   end process;
-
-  -- Simple 3-step decay envelope for clean percussive hitsound
-  env_amp <= tone_amp                when tone_samples_r > 1600 else
-             shift_right(tone_amp, 1) when tone_samples_r > 800  else
-             shift_right(tone_amp, 2);
-
-  synth_sample <= env_amp when (tone_active = '1' and phase_acc(15) = '0') else
-                  -env_amp when (tone_active = '1' and phase_acc(15) = '1') else
-                  (others => '0');
 
   mixed_left  <= sat_add16(music_left, synth_sample);
   mixed_right <= sat_add16(music_right, synth_sample);

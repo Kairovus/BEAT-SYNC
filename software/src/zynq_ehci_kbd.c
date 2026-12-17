@@ -30,9 +30,12 @@
 #define CMD_FS_256          (2u << 2) /* 256-entry periodic frame list */
 #define CMD_PSE             (1u << 4)
 #define CMD_ASE             (1u << 5)
+#define CMD_IAAD            (1u << 6) /* Interrupt on Async Advance Doorbell */
 #define CMD_ITC_1MF         (1u << 16)
 
 /* USBSTS bits */
+#define STS_HSE             (1u << 4)  /* Host System Error */
+#define STS_AAI             (1u << 5)  /* Interrupt on Async Advance */
 #define STS_HCH             (1u << 12)
 #define STS_PS              (1u << 14)
 #define STS_AS              (1u << 15)
@@ -302,10 +305,19 @@ static int ehci_control_transfer(
         timeout_us = (timeout_us > 50u) ? (timeout_us - 50u) : 0u;
     }
 
-    /* Unlink control QH from Async Schedule */
+    /* Unlink control QH from Async Schedule and wait for Async Advance Doorbell. */
     g_async_head_qh.horiz_link = ((uint32_t)(uintptr_t)&g_async_head_qh) | EHCI_LINK_TYPE_QH;
     cache_flush_obj(&g_async_head_qh, sizeof(g_async_head_qh));
-    usleep(200);
+    reg_wr(ctx->usb_base, EHCI_USBSTS, STS_AAI);
+    reg_wr(ctx->usb_base, EHCI_USBCMD, reg_rd(ctx->usb_base, EHCI_USBCMD) | CMD_IAAD);
+    {
+        uint32_t iaad_us = 5000u;
+        while ((reg_rd(ctx->usb_base, EHCI_USBSTS) & STS_AAI) == 0u && iaad_us > 0u) {
+            usleep(50);
+            iaad_us = (iaad_us > 50u) ? (iaad_us - 50u) : 0u;
+        }
+        reg_wr(ctx->usb_base, EHCI_USBSTS, STS_AAI);
+    }
 
     cache_inval_obj(&g_qtd_status, sizeof(g_qtd_status));
     if (timeout_us == 0u ||
@@ -328,7 +340,13 @@ static int parse_config_for_hid_keyboard(
 {
     uint16_t off = 0u;
     int in_kbd_iface = 0;
+    int in_generic_hid = 0;
+    int found_fallback = 0;
     uint8_t cur_iface = 0u;
+    uint8_t fb_iface = 0u;
+    uint8_t fb_ep_num = 0u;
+    uint8_t fb_ep_max_pkt = 8u;
+    uint8_t fb_ep_interval = 8u;
 
     if (cfg_len < 9u || cfg[1] != 0x02u) {
         return -1;
@@ -349,7 +367,8 @@ static int parse_config_for_hid_keyboard(
             uint8_t proto = cfg[off + 7u];
             cur_iface = cfg[off + 2u];
             in_kbd_iface = (cls == 0x03u && proto == 0x01u) ? 1 : 0;
-        } else if (dtype == 0x05u && dlen >= 7u && in_kbd_iface) {
+            in_generic_hid = (cls == 0x03u && proto == 0x00u) ? 1 : 0;
+        } else if (dtype == 0x05u && dlen >= 7u && (in_kbd_iface || in_generic_hid)) {
             /* Endpoint descriptor: Interrupt (bmAttributes[1:0] == 3) + IN (bit 7 == 1) */
             uint8_t ep_addr = cfg[off + 2u];
             uint8_t bm_attr = cfg[off + 3u];
@@ -357,34 +376,87 @@ static int parse_config_for_hid_keyboard(
             uint8_t interval = cfg[off + 6u];
 
             if ((ep_addr & 0x80u) != 0u && (bm_attr & 0x03u) == 0x03u) {
-                ctx->kbd_iface = cur_iface;
-                ctx->kbd_ep_num = (uint8_t)(ep_addr & 0x0Fu);
-                ctx->kbd_ep_max_pkt = (max_pkt >= 8u && max_pkt <= 64u) ? (uint8_t)max_pkt : 8u;
-                ctx->kbd_ep_interval = (interval > 0u) ? interval : 8u;
-                return 0;
+                if (in_kbd_iface) {
+                    ctx->kbd_iface = cur_iface;
+                    ctx->kbd_ep_num = (uint8_t)(ep_addr & 0x0Fu);
+                    ctx->kbd_ep_max_pkt = (max_pkt >= 8u && max_pkt <= 64u) ? (uint8_t)max_pkt : 8u;
+                    ctx->kbd_ep_interval = (interval > 0u) ? interval : 8u;
+                    return 0;
+                }
+                if (!found_fallback && max_pkt == 8u) {
+                    fb_iface = cur_iface;
+                    fb_ep_num = (uint8_t)(ep_addr & 0x0Fu);
+                    fb_ep_max_pkt = 8u;
+                    fb_ep_interval = (interval > 0u) ? interval : 8u;
+                    found_fallback = 1;
+                }
             }
         }
         off = (uint16_t)(off + dlen);
     }
+    if (found_fallback) {
+        ctx->kbd_iface = fb_iface;
+        ctx->kbd_ep_num = fb_ep_num;
+        ctx->kbd_ep_max_pkt = fb_ep_max_pkt;
+        ctx->kbd_ep_interval = fb_ep_interval;
+        return 0;
+    }
     return -1;
+}
+
+static void pause_periodic_schedule(zynq_ehci_kbd_t *ctx)
+{
+    uint32_t cmd = reg_rd(ctx->usb_base, EHCI_USBCMD);
+    uint32_t timeout = 50000u;
+
+    if ((cmd & CMD_PSE) != 0u) {
+        cmd &= ~CMD_PSE;
+        reg_wr(ctx->usb_base, EHCI_USBCMD, cmd);
+    }
+    while ((reg_rd(ctx->usb_base, EHCI_USBSTS) & STS_PS) != 0u && timeout > 0u) {
+        timeout--;
+    }
+}
+
+static void resume_periodic_schedule(zynq_ehci_kbd_t *ctx)
+{
+    uint32_t cmd = reg_rd(ctx->usb_base, EHCI_USBCMD);
+    if ((cmd & CMD_PSE) == 0u) {
+        reg_wr(ctx->usb_base, EHCI_USBCMD, cmd | CMD_PSE);
+    }
 }
 
 static void submit_intr_in_report(zynq_ehci_kbd_t *ctx, uint32_t now_ms)
 {
+    size_t i;
+
+    /*
+     * Pause Periodic Schedule before rewriting g_intr_qh overlay so EHCI DMA
+     * cannot race with CPU cache-line flushes or leave stale split-state bits
+     * in buf[1..2] (which otherwise stalls the QH permanently).
+     */
+    pause_periodic_schedule(ctx);
+
     memset(g_intr_report_buf, 0, sizeof(g_intr_report_buf));
     cache_flush_obj(g_intr_report_buf, sizeof(g_intr_report_buf));
 
     qtd_fill(&g_qtd_intr, EHCI_LINK_TERMINATE, QTD_PID_IN,
              (uint32_t)ctx->kbd_data_toggle, g_intr_report_buf, ctx->kbd_ep_max_pkt);
 
+    cache_inval_obj(&g_intr_qh, sizeof(g_intr_qh));
     g_intr_qh.cur_qtd = 0u;
     g_intr_qh.next_qtd = (uint32_t)(uintptr_t)&g_qtd_intr;
     g_intr_qh.alt_next_qtd = EHCI_LINK_TERMINATE;
     g_intr_qh.token = 0u;
+    for (i = 0u; i < 5u; ++i) {
+        g_intr_qh.buf[i] = 0u;
+    }
     cache_flush_obj(&g_intr_qh, sizeof(g_intr_qh));
 
     ctx->intr_qtd_pending = 1;
     ctx->intr_submit_ms = now_ms;
+
+    resume_periodic_schedule(ctx);
 }
 
 static int start_keyboard_interrupt_pipe(zynq_ehci_kbd_t *ctx, uint32_t now_ms)
@@ -403,23 +475,17 @@ static int start_keyboard_interrupt_pipe(zynq_ehci_kbd_t *ctx, uint32_t now_ms)
                         (eps << 12) |
                         (1u << 14) | /* DTC=1 */
                         (((uint32_t)ctx->kbd_ep_max_pkt & 0x7FFu) << 16);
-    /* S-Mask=0x01 schedules Interrupt IN on microframe 0 via integrated root TT. */
-    g_intr_qh.ep_cap = 0x01u | (1u << 30);
+    /*
+     * S-Mask=0x01 schedules Start-Split on microframe 0; C-Mask=0x1C schedules
+     * Complete-Splits on microframes 2..4 for FS/LS devices via integrated root TT.
+     */
+    g_intr_qh.ep_cap = 0x01u | ((eps != 2u) ? (0x1Cu << 8) : 0u) | (1u << 30);
     g_intr_qh.next_qtd = EHCI_LINK_TERMINATE;
     g_intr_qh.alt_next_qtd = EHCI_LINK_TERMINATE;
     cache_flush_obj(&g_intr_qh, sizeof(g_intr_qh));
 
-    /* Map polling interval (clamped to power-of-2 in 1..8 ms for responsive rhythm gameplay). */
-    step = 4u;
-    if (ctx->kbd_ep_interval <= 1u) {
-        step = 1u;
-    } else if (ctx->kbd_ep_interval <= 2u) {
-        step = 2u;
-    } else if (ctx->kbd_ep_interval <= 4u) {
-        step = 4u;
-    } else {
-        step = 8u;
-    }
+    /* Map polling interval (clamped to 4 or 8 ms for low latency and clean LS/FS bus stability). */
+    step = (ctx->kbd_ep_interval <= 4u) ? 4u : 8u;
 
     for (i = 0u; i < 256u; i += step) {
         g_periodic_list[i] = ((uint32_t)(uintptr_t)&g_intr_qh) | EHCI_LINK_TYPE_QH;
@@ -428,10 +494,7 @@ static int start_keyboard_interrupt_pipe(zynq_ehci_kbd_t *ctx, uint32_t now_ms)
 
     ctx->kbd_data_toggle = 0u;
     submit_intr_in_report(ctx, now_ms);
-
-    cmd = reg_rd(ctx->usb_base, EHCI_USBCMD);
-    cmd |= CMD_PSE;
-    reg_wr(ctx->usb_base, EHCI_USBCMD, cmd);
+    (void)cmd;
     return 0;
 }
 
@@ -587,14 +650,19 @@ int zynq_ehci_kbd_init(zynq_ehci_kbd_t *ctx, uintptr_t usb0_base)
     /* Start EHCI Host Controller with Async Schedule enabled. */
     reg_wr(usb0_base, EHCI_USBCMD, CMD_ITC_1MF | CMD_FS_256 | CMD_ASE | CMD_RS);
 
-    /* Enable VBUS drive on USB3320 PHY and EHCI root port (requires Zybo JP2 shorted). */
-    ulpi_write(usb0_base, ULPI_REG_OTG_CTRL, ULPI_OTG_HOST_VBUS);
+    /*
+     * Enable EHCI root port power FIRST, then assert DRVVBUSEXT|DRVVBUS in the
+     * USB3320 OTG_CTRL register so PORTSC_PP cannot clear DRVVBUSEXT (CPEN).
+     * Requires Zybo Z7 jumper JP2 shorted to route 5V VBUS to USB-A port J11.
+     */
     portsc = reg_rd(usb0_base, EHCI_PORTSC1) & ~PORTSC_W1C_MASK;
     reg_wr(usb0_base, EHCI_PORTSC1, portsc | PORTSC_PP);
+    usleep(2000);
+    ulpi_write(usb0_base, ULPI_REG_OTG_CTRL, ULPI_OTG_HOST_VBUS);
 
     ctx->state = EHCI_KBD_STATE_DETACHED;
-    xil_printf("USB0: EHCI Host initialized (base=0x%08lx, ensure JP2 shorted for J11 VBUS)\r\n",
-               (unsigned long)usb0_base);
+    xil_printf("USB0: EHCI Host initialized (base=0x%08x, ensure JP2 shorted for J11 VBUS)\r\n",
+               (unsigned int)usb0_base);
     return 0;
 }
 
@@ -608,6 +676,20 @@ int zynq_ehci_kbd_poll(zynq_ehci_kbd_t *ctx, uint32_t now_ms)
     }
 
     portsc = reg_rd(ctx->usb_base, EHCI_PORTSC1);
+
+    /* Recover automatically if EHCI controller halted or suffered a Host System Error. */
+    {
+        uint32_t usbsts = reg_rd(ctx->usb_base, EHCI_USBSTS);
+        if ((usbsts & (STS_HSE | STS_HCH)) != 0u) {
+            uintptr_t base = ctx->usb_base;
+            int was_connected = (ctx->hid.connected != 0u);
+            xil_printf("USB0: EHCI controller error (USBSTS=0x%08x); reinitializing\r\n",
+                       (unsigned int)usbsts);
+            hid_keyboard_disconnect(&ctx->hid);
+            (void)zynq_ehci_kbd_init(ctx, base);
+            return was_connected ? 1 : 0;
+        }
+    }
 
     /* Detect physical disconnect from any attached state. */
     if (ctx->state != EHCI_KBD_STATE_DETACHED && (portsc & PORTSC_CCS) == 0u) {
@@ -643,7 +725,12 @@ int zynq_ehci_kbd_poll(zynq_ehci_kbd_t *ctx, uint32_t now_ms)
     case EHCI_KBD_STATE_PORT_RESET:
         if ((int32_t)(now_ms - ctx->state_deadline_ms) >= 0) {
             uint32_t val = (portsc & ~(PORTSC_W1C_MASK | PORTSC_PR)) | PORTSC_PP;
+            uint32_t wait_us = 10000u;
             reg_wr(ctx->usb_base, EHCI_PORTSC1, val);
+            while ((reg_rd(ctx->usb_base, EHCI_PORTSC1) & PORTSC_PR) != 0u && wait_us > 0u) {
+                usleep(50);
+                wait_us = (wait_us > 50u) ? (wait_us - 50u) : 0u;
+            }
             ctx->state = EHCI_KBD_STATE_POST_RESET;
             ctx->state_deadline_ms = now_ms + 30u;
         }
@@ -672,19 +759,42 @@ int zynq_ehci_kbd_poll(zynq_ehci_kbd_t *ctx, uint32_t now_ms)
         break;
 
     case EHCI_KBD_STATE_RUNNING:
+        /*
+         * If a bus babble/glitch disabled the root port (PE=0 while CCS=1),
+         * recover immediately by resetting & re-enumerating instead of hanging forever.
+         */
+        if ((portsc & PORTSC_PE) == 0u) {
+            xil_printf("USB0: Port disabled while attached (PORTSC1=0x%08x); recovering\r\n",
+                       (unsigned int)portsc);
+            stop_periodic_schedule(ctx);
+            hid_keyboard_disconnect(&ctx->hid);
+            reg_wr(ctx->usb_base, EHCI_PORTSC1, (portsc & ~PORTSC_W1C_MASK) | PORTSC_W1C_MASK | PORTSC_PP);
+            ulpi_write(ctx->usb_base, ULPI_REG_OTG_CTRL, ULPI_OTG_HOST_VBUS);
+            ctx->state = EHCI_KBD_STATE_DEBOUNCE;
+            ctx->state_deadline_ms = now_ms + 100u;
+            ctx->xact_errors = 0u;
+            return 1;
+        }
+
         if (ctx->intr_qtd_pending) {
             uint32_t tok;
+            uint32_t qh_tok;
             cache_inval_obj(&g_qtd_intr, sizeof(g_qtd_intr));
+            cache_inval_obj(&g_intr_qh, sizeof(g_intr_qh));
             tok = g_qtd_intr.token;
+            qh_tok = g_intr_qh.token;
 
-            if ((tok & QTD_STS_ACTIVE) == 0u) {
+            if ((tok & QTD_STS_ACTIVE) == 0u || (qh_tok & QTD_STS_ERR_MASK) != 0u) {
                 ctx->intr_qtd_pending = 0;
-                if ((tok & QTD_STS_ERR_MASK) != 0u) {
+                if (((tok | qh_tok) & QTD_STS_ERR_MASK) != 0u) {
                     ctx->xact_errors++;
                     if (ctx->xact_errors > 8u) {
+                        xil_printf("USB0: Too many interrupt errors (tok=0x%08x qh=0x%08x); resetting port\r\n",
+                                   (unsigned int)tok, (unsigned int)qh_tok);
                         stop_periodic_schedule(ctx);
                         hid_keyboard_disconnect(&ctx->hid);
-                        ctx->state = EHCI_KBD_STATE_DETACHED;
+                        ctx->state = EHCI_KBD_STATE_DEBOUNCE;
+                        ctx->state_deadline_ms = now_ms + 100u;
                         ctx->xact_errors = 0u;
                         return 1;
                     }

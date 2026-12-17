@@ -42,7 +42,7 @@ static uint32_t ring_pop_sample(sd_audio_stream_t *s)
 /* Read one chunk (up to SD_AUDIO_CHUNK_BYTES) into the software ring buffer. */
 static int refill_ring_one_chunk(sd_audio_stream_t *s)
 {
-    static uint8_t chunk_tmp[SD_AUDIO_CHUNK_BYTES];
+    static uint8_t chunk_tmp[SD_AUDIO_CHUNK_BYTES] __attribute__((aligned(64)));
     uint32_t free_samps;
     size_t max_bytes;
     int got;
@@ -356,13 +356,16 @@ int sd_audio_stream_open_sd(
     if (res != FR_OK) {
         return -1;
     }
-    stream->fatfs_open = 1;
 
+    /*
+     * Attach reader BEFORE marking fatfs_open=1 because sd_audio_stream_attach_reader()
+     * calls sd_audio_stream_close(stream), which would otherwise close fatfs_file!
+     */
     if (sd_audio_stream_attach_reader(stream, fatfs_read_adapter, NULL, &stream->fatfs_file) != 0) {
         f_close(&stream->fatfs_file);
-        stream->fatfs_open = 0;
         return -1;
     }
+    stream->fatfs_open = 1;
     return 0;
 }
 #endif
