@@ -1,36 +1,39 @@
-# BEAT//SYNC implementation scaffold
+# BEAT//SYNC — Implementation Overview
 
-This file records the initial scaffold. The reviewed foundation contracts now live in [`docs/architecture.md`](docs/architecture.md), [`docs/interfaces.md`](docs/interfaces.md), [`docs/beatmap-format.md`](docs/beatmap-format.md), and [`docs/implementation-plan.md`](docs/implementation-plan.md).
+BEAT//SYNC has evolved from its initial scaffold into a standalone microSD-booted, multi-level rhythm-game console targeting the **Digilent Zybo Z7-10 (`XC7Z010CLG400-1`)** with **Vivado 2026.1** and **Vitis 2026.1**.
 
-This commit creates the first source scaffold for the architecture described in the project brief.
+## Implemented Architecture Modules
 
-## What is implemented
+### PL RTL (`rtl/`)
+- `beat_sync_pkg.vhd`: Shared constants, FSM states, UI overlay modes (`GAMEPLAY/MENU/LOADING/ERROR`), `judgment_t`, note-pool types, and menu ASCII string types.
+- `beat_sync_axi_regs.vhd`: 256-byte AXI4-Lite slave (`0x4000_0000`, inside existing 4 KiB aperture) implementing control/status, song-time snapshot, chart count, score/combo, audio FIFO write/status, `KBD_LANES` (USB HID input), `HW_INPUTS` (`BTN0..3` + `SW0..3` + W1C press latches), and `MENU_*` metadata registers.
+- `input_controller.vhd`: 2-FF synchronizer, configurable debounce filter, and rising/falling edge detector (instantiated for both `BTN0..3` and `SW0..3`).
+- `song_clock.vhd`: Divider-free 48 kHz sample-driven monotonic `time_us` and `time_ms` counter.
+- `chart_reader.vhd`: 1-cycle-latency synchronous BRAM reader streaming 16-byte BSYN v1 records with 1024 ms lookahead.
+- `note_controller.vhd`: 4×8 per-lane circular pools with active hold-note sustain tracking (`active_holding_o` / `pool_holding_o`), head/tail expiry (`MISS_TAIL_MS = 120 ms`), and zero-length hold normalization.
+- `hit_detector.vhd`: Parallel 4-lane chord-safe timing judge (`25/50/100/150 ms`) supporting tap presses, hold head presses, and hold tail releases (including early-release `J_MISS`).
+- `score_controller.vhd`: Deterministic lane `0..3` score, combo, and max-combo accumulator.
+- `graphics_renderer.vhd`: 74.25 MHz 720p renderer with VBLANK note/BCD precompute, active-hold clamping at `JUDGE_Y`, playfield + HUD cards, and lightweight 5×7 ASCII bitmap Menu / Loading / Error overlay.
+- `beat_sync_core.vhd` & `beat_sync_bd_wrapper.v`: Complete PL top level with OR-merged physical button + USB keyboard lanes, VSYNC 2-FF CDC snapshot bridge, and `audio_codec_tx` (SSM2603 I2C + 1024-sample PCM FIFO + hitsound mixer + I2S TX).
 
-- `rtl/input_controller.vhd`: two-flop synchronization, debounce, press/release edges for four buttons.
-- `rtl/song_clock.vhd`: audio-sample-driven sample counter and microsecond song time.
-- `rtl/game_fsm.vhd`: menu, ready, playing, paused, and results states.
-- `rtl/hit_detector.vhd`: four-lane Perfect/Great/Good/Miss windows.
-- `rtl/score_controller.vhd`: score, combo, and max-combo accumulator.
-- `rtl/note_controller.vhd`: one active note per lane for the first prototype.
-- `rtl/graphics_renderer.vhd`: direct 1280×720 lane, judgement-line, and note renderer.
-- `rtl/beat_sync_core.vhd`: wiring example for the gameplay/video core.
-- `software/`: Vitis/FatFs header validation and a minimal PS loader entry point.
-- `tools/bsyn_convert.py`: standard-library-only osu!mania four-key converter.
-- `vivado/add_rtl_sources.tcl`: adds VHDL files without inventing board constraints.
+### Bare-Metal ARM PS Software (`software/`)
+- `bsyn_loader.c`: BSYN v1 header, length, IEEE CRC-32, lane/kind/sort validation, and AXI/BRAM load handshake.
+- `song_library.c`: Zero-`malloc` FAT32 `manifest.csv` and `metadata.txt` parser (up to 32 songs), menu ASCII word packer, and `MM:SS` BCD encoder.
+- `sd_audio_stream.c`: Continuous 48,828 Hz stereo PCM streamer using a 64 KiB static circular RAM ring (`~335 ms`), 4 KiB FatFs chunk reads, FIFO headroom gating (`>= 768` samples), underrun/error/EOF handling, plus memory-buffer backend for JTAG DDR3 compatibility.
+- `hid_keyboard.c`: Hardware-independent USB HID Boot Protocol 8-byte report parser (`D/F/J/K` → lanes `0..3`, 6KRO chords/holds/releases, rollover preservation, menu keys, disconnect release).
+- `zynq_ehci_kbd.c`: Bare-metal Zynq-7000 `USB0` ChipIdea EHCI Host + Microchip USB3320 ULPI driver (MIO 46 reset, ULPI VBUS drive, non-blocking attach/reset/enumeration, Periodic Frame List Interrupt IN polling).
+- `main.c`: Standalone console state machine (`BOOT → SD_INIT → LIBRARY → MENU → LOAD → PLAY → RESULTS → MENU`) with JTAG DDR3 staging and embedded demo fallbacks preserved.
 
-## Important prototype limits
+### Host Tools & Packaging (`tools/`, `scripts/`)
+- `tools/bsyn_convert.py`: 4K osu!mania `.osu` → BSYN v1 converter.
+- `tools/audio_to_pcm.py`: Audio → 48,828 Hz 16-bit signed stereo `.pcm` converter.
+- `tools/prepare_sd_library.py`: Builds a FAT32-ready `BEATSYNC/` SD-card folder with `manifest.csv`, `metadata.txt`, `chart.bsyn`, `audio.pcm`, and optional `BOOT.BIN`.
+- `scripts/build_vitis_app.py`: Headless Vitis 2026.1 platform (`xilffs` + `fsbl.elf`) and `beat_sync_app.elf` builder.
+- `scripts/build_boot_bin.py`: Reproducible Bootgen `BOOT.BIN` packager (`fsbl.elf` + `.bit` + `beat_sync_app.elf`).
+- `scripts/run_on_zybo.tcl`, `scripts/run_song_jtag.tcl`, `scripts/run_chart_jtag.tcl`: Preserved JTAG development/debug workflows.
 
-- The note controller intentionally supports one active note per lane. Upgrade it to an active-note pool before dense charts.
-- The renderer assumes the caller supplies pixel coordinates and active-video timing. Instantiate VTC/AXI4-Stream to Video Out/RGB2DVI in Vivado.
-- HDMI audio is not implemented here. RGB2DVI is video-only; audio requires a verified HDMI TX subsystem or a separate custom data-island/TMDS implementation.
-- `software/src/main.c` will not build until Vivado generates `XPAR_BEAT_SYNC_REGS_0_S00_AXI_BASEADDR` and the Vitis BSP provides FatFs/Xilinx headers.
-- Milestone 3 adds HDMI-only constraints sourced from Digilent's Zybo-Z7 Master XDC. Physical board HDMI test-pattern output is verified (volatile diagnostic bitstream); full-board constraints, gameplay, and audio validation remain pending.
+## Verification & Known Limitations
 
-The scaffold is not a completed or hardware-validated game. Video timing and test-pattern testbenches pass, and the Zybo Z7-10 displays the 1280×720 HDMI test pattern after tying `aux_reset_in` high and initializing PS7, but there is no validated AXI register/chart-memory path, gameplay, audio output, Vitis build, or power-cycle persistence. See [`implementation-status.md`](implementation-status.md) and [`docs/task-list.md`](docs/task-list.md) for status and next work.
-
-## First Vivado actions
-
-1. Run `vivado/add_rtl_sources.tcl` with `BEAT-SYNC.xpr` open.
-2. Add the Zybo Z7-10 PS7 board preset, enable DDR3L, SD0, QSPI, UART, GP0, HP0, FCLK_CLK0, and IRQ_F2P.
-3. Add SmartConnect, AXI BRAM Controller, Block Memory Generator, Clocking Wizard, Processor System Reset, VTC, AXI4-Stream to Video Out, and Digilent RGB2DVI.
-4. Add the exact board XDC and run synthesis before adding DMA or HDMI audio.
+- **Verified offline:** All VHDL-2008 XSim testbenches, host C unit tests (`test_bsyn_loader.c`, `test_console_modules.c`), Python unit tests, Vivado synthesis/implementation/bitstream/XSA export, Vitis ELF/FSBL build, and `BOOT.BIN` packaging.
+- **Pending physical hardware test:** Cold SD boot (`JP5 = SD`), live FatFs audio streaming on Zybo SD0, live USB keyboard enumeration on Zybo `J11` (`JP2` shorted), and HDMI audio (not supported by video-only `rgb2dvi`; audio uses SSM2603 3.5 mm `HPH OUT`).
+- Detailed status and hardware test checklist: [implementation-status.md](implementation-status.md).

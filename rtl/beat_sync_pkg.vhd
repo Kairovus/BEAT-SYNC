@@ -13,6 +13,26 @@ package beat_sync_pkg is
   constant STATE_PAUSED  : std_logic_vector(2 downto 0) := "011";
   constant STATE_RESULTS : std_logic_vector(2 downto 0) := "100";
 
+  -- HDMI UI overlay modes controlled by PS MENU_CTRL[2:0]
+  constant UI_MODE_GAMEPLAY : std_logic_vector(2 downto 0) := "000";
+  constant UI_MODE_MENU     : std_logic_vector(2 downto 0) := "001";
+  constant UI_MODE_LOADING  : std_logic_vector(2 downto 0) := "010";
+  constant UI_MODE_ERROR    : std_logic_vector(2 downto 0) := "011";
+
+  -- PS-to-PL menu metadata dimensions
+  constant MENU_TITLE_CHARS  : positive := 32;
+  constant MENU_ARTIST_CHARS : positive := 32;
+  constant MENU_DIFF_CHARS   : positive := 16;
+
+  subtype ascii_char_t is std_logic_vector(7 downto 0);
+  type menu_title_t  is array (0 to MENU_TITLE_CHARS - 1) of ascii_char_t;
+  type menu_artist_t is array (0 to MENU_ARTIST_CHARS - 1) of ascii_char_t;
+  type menu_diff_t   is array (0 to MENU_DIFF_CHARS - 1) of ascii_char_t;
+
+  constant MENU_TITLE_BLANK  : menu_title_t  := (others => x"20");
+  constant MENU_ARTIST_BLANK : menu_artist_t := (others => x"20");
+  constant MENU_DIFF_BLANK   : menu_diff_t   := (others => x"20");
+
   type judgment_t is (J_NONE, J_MISS, J_GOOD, J_GREAT, J_PERFECT);
   type judgment_array_t is array (natural range <>) of judgment_t;
   subtype lane_judgments_t is judgment_array_t(0 to NUM_LANES - 1);

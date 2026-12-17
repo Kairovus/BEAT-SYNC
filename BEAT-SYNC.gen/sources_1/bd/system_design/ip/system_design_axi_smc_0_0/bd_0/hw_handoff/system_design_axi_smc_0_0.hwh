@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
-<EDKSYSTEM EDWVERSION="1.2" TIMESTAMP="Fri Dec  4 14:32:13 2026" VIVADOVERSION="2026.1">
+<EDKSYSTEM EDWVERSION="1.2" TIMESTAMP="Mon Dec 14 22:21:42 2026" VIVADOVERSION="2026.1">
 
   <SYSTEMINFO ARCH="zynq" BOARD="digilentinc.com:zybo-z7-10:part0:1.2" DEVICE="7z010" NAME="bd_e347" PACKAGE="clg400" SPEEDGRADE="-1"/>
 
@@ -99,7 +99,7 @@
         <CONNECTION INSTANCE="sc_ul" PORT="m00_axi_wvalid"/>
       </CONNECTIONS>
     </PORT>
-    <PORT DIR="O" LEFT="5" NAME="M01_AXI_araddr" RIGHT="0" SIGIS="undef" SIGNAME="sc_ul_m01_axi_araddr">
+    <PORT DIR="O" LEFT="7" NAME="M01_AXI_araddr" RIGHT="0" SIGIS="undef" SIGNAME="sc_ul_m01_axi_araddr">
       <CONNECTIONS>
         <CONNECTION INSTANCE="sc_ul" PORT="m01_axi_araddr"/>
       </CONNECTIONS>
@@ -119,7 +119,7 @@
         <CONNECTION INSTANCE="sc_ul" PORT="m01_axi_arvalid"/>
       </CONNECTIONS>
     </PORT>
-    <PORT DIR="O" LEFT="5" NAME="M01_AXI_awaddr" RIGHT="0" SIGIS="undef" SIGNAME="sc_ul_m01_axi_awaddr">
+    <PORT DIR="O" LEFT="7" NAME="M01_AXI_awaddr" RIGHT="0" SIGIS="undef" SIGNAME="sc_ul_m01_axi_awaddr">
       <CONNECTIONS>
         <CONNECTION INSTANCE="sc_ul" PORT="m01_axi_awaddr"/>
       </CONNECTIONS>
@@ -622,7 +622,7 @@
       </PORTMAPS>
     </BUSINTERFACE>
     <BUSINTERFACE BUSNAME="sc_ul_M01_AXI" DATAWIDTH="32" NAME="M01_AXI" TYPE="MASTER">
-      <PARAMETER NAME="ADDR_WIDTH" VALUE="6"/>
+      <PARAMETER NAME="ADDR_WIDTH" VALUE="8"/>
       <PARAMETER NAME="ARUSER_WIDTH" VALUE="0"/>
       <PARAMETER NAME="AWUSER_WIDTH" VALUE="0"/>
       <PARAMETER NAME="BUSER_WIDTH" VALUE="0"/>
@@ -740,7 +740,7 @@
         <PARAMETER NAME="C_ASSERTOFF" VALUE="0"/>
         <PARAMETER NAME="C_IS_SMARTCONNECT" VALUE="1"/>
         <PARAMETER NAME="C_M_ACLK_RELATIONSHIP" VALUE="0x000000010000000100000001"/>
-        <PARAMETER NAME="C_M_AXI_ADDR_WIDTH" VALUE="0x000000100000000600000009"/>
+        <PARAMETER NAME="C_M_AXI_ADDR_WIDTH" VALUE="0x000000100000000800000009"/>
         <PARAMETER NAME="C_M_AXI_ARUSER_WIDTH" VALUE="0x000000000000000000000000"/>
         <PARAMETER NAME="C_M_AXI_AWUSER_WIDTH" VALUE="0x000000000000000000000000"/>
         <PARAMETER NAME="C_M_AXI_BUSER_WIDTH" VALUE="0x000000000000000000000000"/>
@@ -790,7 +790,7 @@
         <PARAMETER NAME="M00_SUPPORTS_READ" VALUE="true"/>
         <PARAMETER NAME="M00_SUPPORTS_WRITE" VALUE="true"/>
         <PARAMETER NAME="M01_ACLK_RELATIONSHIP" VALUE="1"/>
-        <PARAMETER NAME="M01_AXI_ADDR_WIDTH" VALUE="6"/>
+        <PARAMETER NAME="M01_AXI_ADDR_WIDTH" VALUE="8"/>
         <PARAMETER NAME="M01_AXI_ARUSER_WIDTH" VALUE="0"/>
         <PARAMETER NAME="M01_AXI_AWUSER_WIDTH" VALUE="0"/>
         <PARAMETER NAME="M01_AXI_BUSER_WIDTH" VALUE="0"/>
@@ -1739,7 +1739,7 @@
             <CONNECTION INSTANCE="bd_e347_imp" PORT="M00_AXI_wvalid"/>
           </CONNECTIONS>
         </PORT>
-        <PORT DIR="O" LEFT="5" NAME="m01_axi_araddr" RIGHT="0" SIGIS="undef" SIGNAME="sc_ul_m01_axi_araddr">
+        <PORT DIR="O" LEFT="7" NAME="m01_axi_araddr" RIGHT="0" SIGIS="undef" SIGNAME="sc_ul_m01_axi_araddr">
           <CONNECTIONS>
             <CONNECTION INSTANCE="bd_e347_imp" PORT="M01_AXI_araddr"/>
           </CONNECTIONS>
@@ -1759,7 +1759,7 @@
             <CONNECTION INSTANCE="bd_e347_imp" PORT="M01_AXI_arvalid"/>
           </CONNECTIONS>
         </PORT>
-        <PORT DIR="O" LEFT="5" NAME="m01_axi_awaddr" RIGHT="0" SIGIS="undef" SIGNAME="sc_ul_m01_axi_awaddr">
+        <PORT DIR="O" LEFT="7" NAME="m01_axi_awaddr" RIGHT="0" SIGIS="undef" SIGNAME="sc_ul_m01_axi_awaddr">
           <CONNECTIONS>
             <CONNECTION INSTANCE="bd_e347_imp" PORT="M01_AXI_awaddr"/>
           </CONNECTIONS>
@@ -2251,7 +2251,7 @@
           </PORTMAPS>
         </BUSINTERFACE>
         <BUSINTERFACE BUSNAME="sc_ul_M01_AXI" DATAWIDTH="32" NAME="M01_AXI" TYPE="MASTER" VLNV="xilinx.com:interface:aximm:1.0">
-          <PARAMETER NAME="ADDR_WIDTH" VALUE="6"/>
+          <PARAMETER NAME="ADDR_WIDTH" VALUE="8"/>
           <PARAMETER NAME="ARUSER_WIDTH" VALUE="0"/>
           <PARAMETER NAME="AWUSER_WIDTH" VALUE="0"/>
           <PARAMETER NAME="BUSER_WIDTH" VALUE="0"/>

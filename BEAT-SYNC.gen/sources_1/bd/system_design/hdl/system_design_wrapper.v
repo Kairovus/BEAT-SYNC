@@ -2,7 +2,7 @@
 //Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 //--------------------------------------------------------------------------------
 //Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
-//Date        : Fri Dec  4 14:32:12 2026
+//Date        : Mon Dec 14 22:21:40 2026
 //Host        : LAPTOP-Bahari running 64-bit major release  (build 9200)
 //Command     : generate_target system_design_wrapper.bd
 //Design      : system_design_wrapper
@@ -47,7 +47,8 @@ module system_design_wrapper
     hdmi_tx_clk_p,
     hdmi_tx_data_n,
     hdmi_tx_data_p,
-    ps_reset_asserted);
+    ps_reset_asserted,
+    sw_i);
   inout [14:0]DDR_addr;
   inout [2:0]DDR_ba;
   inout DDR_cas_n;
@@ -85,6 +86,7 @@ module system_design_wrapper
   output [2:0]hdmi_tx_data_n;
   output [2:0]hdmi_tx_data_p;
   output [0:0]ps_reset_asserted;
+  input [3:0]sw_i;
 
   wire [14:0]DDR_addr;
   wire [2:0]DDR_ba;
@@ -123,6 +125,7 @@ module system_design_wrapper
   wire [2:0]hdmi_tx_data_n;
   wire [2:0]hdmi_tx_data_p;
   wire [0:0]ps_reset_asserted;
+  wire [3:0]sw_i;
 
   system_design system_design_i
        (.DDR_addr(DDR_addr),
@@ -161,5 +164,6 @@ module system_design_wrapper
         .hdmi_tx_clk_p(hdmi_tx_clk_p),
         .hdmi_tx_data_n(hdmi_tx_data_n),
         .hdmi_tx_data_p(hdmi_tx_data_p),
-        .ps_reset_asserted(ps_reset_asserted));
+        .ps_reset_asserted(ps_reset_asserted),
+        .sw_i(sw_i));
 endmodule

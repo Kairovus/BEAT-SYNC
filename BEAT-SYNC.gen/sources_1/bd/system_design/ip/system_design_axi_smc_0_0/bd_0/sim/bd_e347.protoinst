@@ -32,11 +32,11 @@
 					"interface": "xilinx.com:interface:aximm:1.0",
 					"ports": {
 						"ACLK": { "actual": "aclk"},
-						"ARADDR": { "actual": "m01_axi_araddr[5:0]"},
+						"ARADDR": { "actual": "m01_axi_araddr[7:0]"},
 						"ARPROT": { "actual": "m01_axi_arprot[2:0]"},
 						"ARREADY": { "actual": "m01_axi_arready"},
 						"ARVALID": { "actual": "m01_axi_arvalid"},
-						"AWADDR": { "actual": "m01_axi_awaddr[5:0]"},
+						"AWADDR": { "actual": "m01_axi_awaddr[7:0]"},
 						"AWPROT": { "actual": "m01_axi_awprot[2:0]"},
 						"AWREADY": { "actual": "m01_axi_awready"},
 						"AWVALID": { "actual": "m01_axi_awvalid"},

@@ -1,139 +1,62 @@
 # BEAT//SYNC Architecture
 
-Status: foundation proposal for review. This document describes the intended system boundaries; it does not claim that the complete system is implemented.
+Status: **implemented standalone console architecture** (RTL simulated & synthesized in Vivado 2026.1; PS software compiled in Vitis 2026.1 & host-tested; physical Zybo Z7-10 standalone SD/USB hardware bring-up checklist in [../implementation-status.md](../implementation-status.md)).
 
-## Goals and constraints
+## Goals & Architectural Boundaries
 
-- Target: Digilent Zybo Z7-10, Zynq-7000 XC7Z010.
-- Game: four-lane osu!mania-style play.
-- PS responsibilities: SD/file access, `.osu` parsing, metadata/timing extraction, chart conversion, loading, and non-real-time control.
-- PL responsibilities: the gameplay clock, scheduling, movement, input timing, hit judgment, score/combo state, and deterministic video rendering.
-- Audio output is modular. The first practical audio path is the onboard SSM2603 codec; HDMI audio is a separate investigation and is not implied by RGB2DVI video output.
-- No board pin assignments are invented in source. The exact Digilent Zybo Z7-10 Master XDC and board revision must be verified during hardware integration.
+- **Target:** Digilent Zybo Z7-10 (`XC7Z010CLG400-1`), Vivado/Vitis 2026.1, bare-metal ARM Cortex-A9 PS + VHDL-2008 PL.
+- **Standalone Console Operation:** Boots from FAT32 microSD (`BOOT.BIN` with `JP5 = SD`), loads a multi-song library (`BEATSYNC/library/manifest.csv`), switches songs without FPGA reconfiguration, streams 48,828 Hz stereo PCM continuously from SD, and accepts a USB HID keyboard (`D/F/J/K`) via `USB0` (`J11`, `JP2` shorted) with onboard `BTN0..BTN3` fallback.
+- **PS Responsibilities:** microSD FatFs mount, manifest/metadata parsing, BSYN v1 validation & CRC-32 check, Chart BRAM loading, continuous chunked SD PCM streaming into PL audio FIFO, bare-metal Zynq USB0 EHCI Host + HID Boot Keyboard polling, menu state machine & metadata register updates.
+- **PL Responsibilities:** Deterministic 50 MHz gameplay clock, BRAM chart reading, 4×8 pooled note scheduling with hold-note sustain, debounced physical button/switch handling, OR-merged keyboard+button lane edge detection, parallel 4-lane chord & hold-release judgment, scoring/combo, 720p60 HDMI rendering (playfield, HUD, and lightweight bitmap menu overlay), and SSM2603 I2S audio mixing with low-latency hitsounds.
+- **Explicit Non-Goals:** No `.osu` text parsing or filesystem logic in PL; no AXI DMA (CPU-to-BRAM chart copies and 4 KiB chunked PCM FIFO writes meet bandwidth cleanly); no full songs in FPGA BRAM; `rgb2dvi` is video-only (audio uses onboard SSM2603 `HPH OUT`).
 
-## High-level data flow
+## High-Level Dataflow
 
 ```text
-SD card / file system
-        |
-        v
-  ARM PS application
-  - read song and .osu
-  - parse metadata/timing/objects
-  - validate and emit BSYN chart
-        |
-        +-- AXI4-Lite control/status -------------------------+
-        |                                                     |
-        +-- AXI BRAM chart records --> PL chart reader         |
-                                                              v
-Audio sample tick --> game timer --> note scheduler --> note movement
-                                      |                  |
-Four buttons --> synchronizer/debounce --> hit detector --+
-                                                         v
-                                                   score manager
-                                                         |
-                                                    game FSM
-
-Pixel timing --> coordinate generator --> lane/note renderer --> video output
-                                                                  |
-                                                        VTC/video path/RGB2DVI
-
-Audio samples --> modular audio output adapter --> SSM2603 or later HDMI audio
+FAT32 microSD (J4)
+  ├── BOOT.BIN  ──────────────────────────► Zynq BootROM -> FSBL -> PL .bit + PS .elf
+  ├── BEATSYNC/library/manifest.csv ──────► song_library.c (static index, <= 32 songs)
+  ├── BEATSYNC/songs/song_NNN/chart.bsyn ─► bsyn_loader.c (CRC-32) ─► Chart BRAM (0x42000000)
+  └── BEATSYNC/songs/song_NNN/audio.pcm ──► sd_audio_stream.c (64 KiB ring, 4 KiB chunks)
+                                                │
+USB Keyboard (J11, JP2 shorted)                 │ AUDIO_FIFO_DATA (0x20)
+  └── USB3320 ULPI -> PS7 USB0 (0xE0002000)     ▼
+        └── zynq_ehci_kbd.c + hid_keyboard.c ─► beat_sync_axi_regs (0x40000000, 256 B)
+                                                │   ├── CONTROL / MENU_* / KBD_LANES
+Onboard BTN0..3 & SW0..3 ───────────────────────┼───┴── HW_INPUTS (debounced + W1C latches)
+                                                ▼
+                      50 MHz PL Gameplay Core (beat_sync_core)
+                        song_clock -> chart_reader -> note_controller -> hit_detector -> score_controller
+                                                │
+                      VSYNC 2-FF Toggle CDC Snapshot Bridge (50 MHz -> 74.25 MHz)
+                                                ▼
+                      74.25 MHz PL Video Pipeline (video_timing -> graphics_renderer -> rgb2dvi -> HDMI TX)
 ```
 
-The chart payload is transferred as fixed-size records. The PL never parses text or `.osu` syntax.
+## Clock & Reset Domains
 
-## PS architecture
-
-The PS application is the owner of level loading:
-
-1. Mount the SD-card file system and locate the song and `.osu` files.
-2. Parse the beatmap and extract metadata, timing points/BPM information, and hit objects.
-3. Convert supported objects into four lanes with absolute millisecond hit times.
-4. Emit or validate a BSYN v1 chart.
-5. Validate the BSYN header and record CRC before touching PL state.
-6. Copy the note-record region into chart BRAM through the AXI BRAM Controller aperture.
-7. Write the chart count and control registers, then start or pause the level through the AXI4-Lite register block.
-8. Poll status in the first integration version. Add an interrupt only when polling is shown to be insufficient.
-
-The first transfer design deliberately omits AXI DMA. A CPU-to-BRAM copy is easier to inspect and is sufficient for the initial compact chart format. DMA remains an optimization for charts or audio paths that demonstrate a real bandwidth requirement.
-
-## PL architecture
-
-The PL is divided into independently testable blocks:
-
-- `game_timer`: advances from a verified audio sample tick and exposes monotonic song time.
-- `note_scheduler`: reads sorted chart records and presents notes early enough for rendering and hit detection.
-- `note_movement`: converts note time relative to song time into lane-local render geometry.
-- `hit_detector`: compares a debounced button press with the target note and emits one judgment event.
-- `score_manager`: updates score, combo, maximum combo, and judgment counters from accepted events.
-- `game_fsm`: controls menu, ready, playing, paused, and results state transitions.
-- Graphics timing and renderer: produce pixel coordinates, lanes, hit line, notes, and state/score overlays.
-- Audio adapter: accepts a sample stream or sample tick and hides whether the sink is the SSM2603 codec or a future HDMI audio transmitter.
-
-The current `rtl/beat_sync_core.vhd` is only a wiring example. It currently receives active-note inputs externally and does not yet contain the AXI register block, chart reader, or a complete note scheduler. The planned boundaries are in [interfaces.md](interfaces.md).
-
-## Clock and reset domains
-
-The design should make clock crossings explicit:
-
-- PS AXI/control clock: supplied by the Zynq PS FCLK configuration.
-- Gameplay clock: initially the same stable PL clock as AXI control, unless timing closure requires separation.
-- Pixel clock: generated for the selected video mode by a Clocking Wizard or the chosen video subsystem.
-- Audio clock/sample tick: generated by the selected audio path. The gameplay timer must consume a synchronized, one-cycle sample-tick event or a documented clock-domain crossing protocol.
-- Reset: use Processor System Reset for PS-derived domains and explicit synchronized resets for independent video/audio domains.
-
-The first timing contract is 48 kHz audio sample ticks and millisecond gameplay time. Any alternate sample rate must be carried in the chart header or a control register and tested for accumulated error.
-
-## Video path
-
-The current renderer accepts pixel coordinates and active-video state; it does not generate HDMI timing. The integration path is expected to be:
-
-1. Clocking Wizard creates the pixel clock.
-2. A VTC or equivalent timing generator produces horizontal/vertical timing and active-video coordinates.
-3. The renderer produces RGB pixels or a documented AXI4-Stream video format.
-4. AXI4-Stream to Video Out is used if the selected video subsystem requires it.
-5. Digilent RGB2DVI converts video to TMDS for the Zybo HDMI output.
-
-RGB2DVI should be treated as a video-only block. HDMI audio packets/data islands require a separately verified HDMI transmitter path and should not be assumed to work because video is present.
-
-## Vivado IP inventory
-
-The exact IP versions and configuration values are a manual integration decision. The initial design should use the smallest set below:
-
-| IP/core | Category | Purpose | Foundation decision |
+| Domain | Frequency | Source | Scope |
 | --- | --- | --- | --- |
-| Zynq-7000 Processing System 7 | Required | ARM PS, SD/DDR/UART, AXI master, clocks, and interrupt connection | Configure from the Zybo Z7-10 board preset |
-| AXI4-Lite custom register block | Required, custom RTL | Control/status and song-time registers | Implement after interface review |
-| AXI SmartConnect or AXI Interconnect | Required | Connect PS AXI master to registers and BRAM controller | Choose the simplest topology Vivado supports |
-| AXI BRAM Controller | Required | PS access to chart storage | Use for the first CPU-to-BRAM transfer path |
-| Block Memory Generator | Required | Note-record storage | Size from a reviewed maximum chart/active-buffer policy |
-| Processor System Reset | Required | Synchronized PS-derived resets | One instance per compatible clock domain as needed |
-| Clocking Wizard | Expected | Pixel/audio/PL clock generation when board clocks do not directly match | Confirm against the selected video/audio path |
-| Video Timing Controller or equivalent | Required for HDMI video | Horizontal/vertical timing and active-video state | Select the supported Vivado video path |
-| AXI4-Stream to Video Out | Conditional | Stream-to-video conversion if the chosen renderer/timing path needs it | Do not add if direct RGB timing is simpler and valid |
-| Digilent RGB2DVI | Expected for HDMI video | RGB/TMDS video conversion | Video only; it is not an HDMI audio solution |
-| AXI DMA | Deferred | Higher-throughput chart/audio transfers | Add only after CPU-to-BRAM measurements justify it |
-| Integrated Logic Analyzer | Debug-only | Targeted observation of clocks, handshakes, and timing | Add only for a named unresolved hardware question |
+| **System / Gameplay (`clk_i`)** | 50 MHz | Zynq PS7 `FCLK_CLK0` (`rst_axi`) | AXI4-Lite registers, Chart BRAM, FSM, `song_clock`, `chart_reader`, `input_controller` (`BTN0..3`, `SW0..3`), `note_controller`, `hit_detector`, `score_controller`, `audio_pcm_fifo`, `audio_codec_tx` |
+| **Pixel (`pixel_clk_i`)** | 74.25 MHz | `clk_wiz_0` (`rst_pixel`) | `video_timing`, `graphics_renderer`, `rgb2dvi` (371.25 MHz TMDS serial generated internally) |
+| **Audio I2S (synchronous)** | MCLK 12.5 MHz / BCLK 3.125 MHz / LRCK 48.828 kHz | Synchronous dividers in `audio_i2s_tx` | SSM2603 headphone DAC (no separate clock domain) |
 
-The SSM2603 codec interface and any HDMI audio transmitter are intentionally not declared as a fixed IP choice here. Their selection depends on the verified Zybo schematic, board files, available vendor/Digilent IP, and the chosen output milestone.
+All cross-domain state transfers (`song_time_ms`, 4×8 note pool + active-hold flags, merged lane level, game state, last judgment, score, combo, and menu UI metadata) cross from 50 MHz to 74.25 MHz through a **VSYNC-triggered 2-FF toggle request/ack snapshot bridge** constrained in `hardware/constraints/beat_sync_cdc.xdc`.
 
-## Audio path decision
+## PS7 Peripheral Configuration (Preserved Zybo Z7-10 Preset)
 
-The Zybo Z7-10 board documentation identifies an onboard SSM2603 audio codec connected to the Zynq through a digital audio interface. This is the preferred early audio validation path because it avoids implementing HDMI audio packetization while the gameplay core is still changing. Its exact pins, clocks, reset, and codec configuration must be taken from the official board documentation and Master XDC during manual integration.
+- **SD0 (`XSDPS_0`, `0xE010_0000`):** Enabled on `MIO 40..45`, Card Detect on `MIO 47`, 50 MHz SDIO clock, `xilffs` FatFs in Vitis BSP.
+- **USB0 (`XUSBPS_0`, `0xE000_2000`):** Enabled on `MIO 28..39` (ULPI to Microchip USB3320 PHY) + active-low PHY reset on `MIO 46` (`XGpioPs`). Because Vitis 2026.1 `xusbps` is Device-mode only, `software/src/zynq_ehci_kbd.c` implements a lightweight bare-metal ChipIdea EHCI Host + ULPI VBUS driver directly over `0xE000_2000`.
+- **UART1 (`MIO 48..49`, 115200 baud):** Diagnostic logging of boot, SD library, chart/audio errors, FIFO underruns, and USB HID status.
+- **DDR3 (`0x0010_0000`–`0x3FFF_FFFF`):** Holds PS code/static buffers and optional JTAG DDR3 dev staging (`"BSAU"` at `0x0FF0_0000`).
 
-The preferred final user experience remains audio over HDMI, but that requires independent investigation of an HDMI transmitter/IP path that supports audio. The gameplay modules will only consume an abstract audio sample tick/clock and will not depend on the physical sink.
+## Vivado Block Design (`system_design.bd`)
 
-## Existing repository layout decision
-
-The initial Vivado helper already adds `rtl/*.vhd`, and the checked-in project/scaffold uses root-level `rtl/`, `software/`, `tools/`, and `vivado/` paths. These paths remain active for now. The new `hardware/`, `assets/`, `scripts/`, and software subdirectories are staging areas; moving RTL or changing the Vivado project source paths is deferred until the project file and Tcl flow are updated together.
-
-## Main risks
-
-- The current RTL is not yet connected to chart storage or an AXI interface.
-- The current converter does not yet expose timing-point/BPM data as a software API.
-- Dense charts exceed the current one-active-note-per-lane prototype.
-- Video timing, rendering throughput, and text overlays require simulation and timing closure.
-- HDMI audio is a distinct engineering task from RGB2DVI video.
-- An HDMI-only Zybo Z7-10 XDC is present; a full board constraint set and
-  physical hardware validation are still pending.
+| Cell / IP | Address / Role | Status |
+| --- | --- | --- |
+| `processing_system7_0` | Zybo Z7-10 `part0` preset, 50 MHz `FCLK_CLK0`, `M_AXI_GP0`, `SD0`, `USB0`, `GPIO0`, `UART1` | Preserved |
+| `axi_smc_0` | 3-master AXI SmartConnect (`v_tc_0`, `beat_sync_core_0`, `axi_bram_ctrl_0`) | Preserved |
+| `beat_sync_core_0` (`beat_sync_bd_wrapper`) | `0x4000_0000` (4 KiB aperture; 256 B AXI4-Lite map), `button_i[3:0]`, `sw_i[3:0]`, HDMI video, SSM2603 audio | Extended |
+| `axi_bram_ctrl_0` + `chart_bram_0` | `0x4200_0000` (64 KiB True Dual-Port BRAM, 4,096 × 16-byte BSYN records) | Preserved |
+| `v_tc_0` | `0x43C0_0000` (64 KiB) | Preserved |
+| `clk_wiz_0`, `rst_axi`, `rst_pixel`, `video_timing_0`, `rgb2dvi_0` | 74.25 MHz 720p60 HDMI TMDS output (vendored `rgb2dvi` v1.4) | Preserved |

@@ -24,7 +24,7 @@ entity beat_sync_core is
     pixel_rst_i           : in  std_logic;
 
     -- AXI4-Lite control/status slave (matches software/include/beat_sync_regs.h)
-    s_axi_awaddr          : in  std_logic_vector(5 downto 0);
+    s_axi_awaddr          : in  std_logic_vector(7 downto 0);
     s_axi_awvalid         : in  std_logic;
     s_axi_awready         : out std_logic;
     s_axi_wdata           : in  std_logic_vector(31 downto 0);
@@ -34,7 +34,7 @@ entity beat_sync_core is
     s_axi_bresp           : out std_logic_vector(1 downto 0);
     s_axi_bvalid          : out std_logic;
     s_axi_bready          : in  std_logic;
-    s_axi_araddr          : in  std_logic_vector(5 downto 0);
+    s_axi_araddr          : in  std_logic_vector(7 downto 0);
     s_axi_arvalid         : in  std_logic;
     s_axi_arready         : out std_logic;
     s_axi_rdata           : out std_logic_vector(31 downto 0);
@@ -47,8 +47,9 @@ entity beat_sync_core is
     chart_bram_en_o       : out std_logic;
     chart_bram_dout_i     : in  std_logic_vector(31 downto 0);
 
-    -- Player buttons & optional external audio sample tick/level/FIFO status
+    -- Player buttons, switches & optional external audio sample tick/level/FIFO status
     button_i              : in  std_logic_vector(3 downto 0);
+    sw_i                  : in  std_logic_vector(3 downto 0) := (others => '0');
     audio_sample_tick_i   : in  std_logic := '0';
     audio_level_i         : in  std_logic_vector(31 downto 0) := (others => '0');
     audio_fifo_status_i   : in  std_logic_vector(31 downto 0) := (others => '0');
@@ -136,8 +137,24 @@ architecture rtl of beat_sync_core is
   signal button_level      : std_logic_vector(3 downto 0);
   signal button_press      : std_logic_vector(3 downto 0);
   signal button_release    : std_logic_vector(3 downto 0);
+  signal sw_level          : std_logic_vector(3 downto 0);
+  signal kbd_lanes         : std_logic_vector(3 downto 0);
+  signal kbd_connected     : std_logic;
+  signal lane_level        : std_logic_vector(3 downto 0);
+  signal lane_level_d      : std_logic_vector(3 downto 0) := (others => '0');
+  signal lane_press        : std_logic_vector(3 downto 0);
+  signal lane_release      : std_logic_vector(3 downto 0);
   signal active_press      : std_logic_vector(3 downto 0);
   signal active_release    : std_logic_vector(3 downto 0);
+
+  signal ui_mode           : std_logic_vector(2 downto 0);
+  signal menu_selected     : unsigned(3 downto 0);
+  signal menu_count        : unsigned(7 downto 0);
+  signal menu_error        : unsigned(3 downto 0);
+  signal menu_time_bcd     : std_logic_vector(15 downto 0);
+  signal menu_title        : menu_title_t;
+  signal menu_artist       : menu_artist_t;
+  signal menu_diff         : menu_diff_t;
 
   signal hit_judgments     : lane_judgments_t;
   signal hit_valid         : std_logic_vector(3 downto 0);
@@ -185,6 +202,15 @@ architecture rtl of beat_sync_core is
   signal snap_last_judgment : judgment_t := J_NONE;
   signal snap_score         : unsigned(31 downto 0) := (others => '0');
   signal snap_combo         : unsigned(15 downto 0) := (others => '0');
+  signal snap_ui_mode       : std_logic_vector(2 downto 0) := UI_MODE_GAMEPLAY;
+  signal snap_menu_selected : unsigned(3 downto 0) := (others => '0');
+  signal snap_menu_count    : unsigned(7 downto 0) := (others => '0');
+  signal snap_menu_error    : unsigned(3 downto 0) := (others => '0');
+  signal snap_kbd_connected : std_logic := '0';
+  signal snap_menu_time_bcd : std_logic_vector(15 downto 0) := (others => '0');
+  signal snap_menu_title    : menu_title_t  := MENU_TITLE_BLANK;
+  signal snap_menu_artist   : menu_artist_t := MENU_ARTIST_BLANK;
+  signal snap_menu_diff     : menu_diff_t   := MENU_DIFF_BLANK;
 
   -- Latched video-domain frame state fed into graphics_renderer
   signal pix_song_time_ms  : unsigned(31 downto 0) := (others => '0');
@@ -198,6 +224,15 @@ architecture rtl of beat_sync_core is
   signal pix_last_judgment : judgment_t := J_NONE;
   signal pix_score         : unsigned(31 downto 0) := (others => '0');
   signal pix_combo         : unsigned(15 downto 0) := (others => '0');
+  signal pix_ui_mode       : std_logic_vector(2 downto 0) := UI_MODE_GAMEPLAY;
+  signal pix_menu_selected : unsigned(3 downto 0) := (others => '0');
+  signal pix_menu_count    : unsigned(7 downto 0) := (others => '0');
+  signal pix_menu_error    : unsigned(3 downto 0) := (others => '0');
+  signal pix_kbd_connected : std_logic := '0';
+  signal pix_menu_time_bcd : std_logic_vector(15 downto 0) := (others => '0');
+  signal pix_menu_title    : menu_title_t  := MENU_TITLE_BLANK;
+  signal pix_menu_artist   : menu_artist_t := MENU_ARTIST_BLANK;
+  signal pix_menu_diff     : menu_diff_t   := MENU_DIFF_BLANK;
   signal pix_frame_update  : std_logic := '0';
 begin
   axi_aresetn <= not rst_i;
@@ -231,6 +266,10 @@ begin
       combo_i             => combo_val,
       max_combo_i         => max_combo_val,
       audio_fifo_status_i => audio_fifo_status_i,
+      btn_level_i         => button_level,
+      btn_press_i         => button_press,
+      sw_level_i          => sw_level,
+      lane_level_i        => lane_level,
       start_pulse_o       => start_pulse,
       pause_pulse_o       => pause_pulse,
       stop_pulse_o        => stop_pulse,
@@ -239,7 +278,17 @@ begin
       chart_ready_o       => chart_ready,
       chart_count_o       => chart_count,
       audio_fifo_wr_en_o  => audio_fifo_wr_en_o,
-      audio_fifo_wdata_o  => audio_fifo_wdata_o
+      audio_fifo_wdata_o  => audio_fifo_wdata_o,
+      kbd_lanes_o         => kbd_lanes,
+      kbd_connected_o     => kbd_connected,
+      ui_mode_o           => ui_mode,
+      menu_selected_o     => menu_selected,
+      menu_count_o        => menu_count,
+      menu_error_o        => menu_error,
+      menu_time_bcd_o     => menu_time_bcd,
+      menu_title_o        => menu_title,
+      menu_artist_o       => menu_artist,
+      menu_diff_o         => menu_diff
     );
 
   is_playing <= '1' when game_state = STATE_PLAYING else '0';
@@ -348,8 +397,39 @@ begin
       release_o      => button_release
     );
 
-  active_press   <= button_press when is_playing = '1' else (others => '0');
-  active_release <= (button_release or (front_holding and not button_level))
+  u_switches : entity work.input_controller
+    generic map (
+      CLOCK_HZ    => CLK_HZ,
+      DEBOUNCE_MS => DEBOUNCE_MS
+    )
+    port map (
+      clk_i          => clk_i,
+      rst_i          => rst_i,
+      button_i       => sw_i,
+      button_level_o => sw_level,
+      press_o        => open,
+      release_o      => open
+    );
+
+  -- Combine debounced physical buttons (BTN0..3) and synchronous USB HID keyboard lanes (D/F/J/K).
+  -- Inactive keyboard (0x0) leaves physical buttons completely unaffected; both can form chords.
+  lane_level <= button_level or kbd_lanes;
+
+  process (clk_i)
+  begin
+    if rising_edge(clk_i) then
+      if rst_i = '1' then
+        lane_level_d <= (others => '0');
+      else
+        lane_level_d <= lane_level;
+      end if;
+    end if;
+  end process;
+
+  lane_press     <= lane_level and not lane_level_d;
+  lane_release   <= (not lane_level) and lane_level_d;
+  active_press   <= lane_press when is_playing = '1' else (others => '0');
+  active_release <= (lane_release or (front_holding and not lane_level))
                     when is_playing = '1' else (others => '0');
   notes_clear    <= stop_pulse or load_begin_pulse or load_commit_pulse;
 
@@ -493,6 +573,15 @@ begin
           snap_last_judgment <= J_NONE;
           snap_score         <= (others => '0');
           snap_combo         <= (others => '0');
+          snap_ui_mode       <= UI_MODE_GAMEPLAY;
+          snap_menu_selected <= (others => '0');
+          snap_menu_count    <= (others => '0');
+          snap_menu_error    <= (others => '0');
+          snap_kbd_connected <= '0';
+          snap_menu_time_bcd <= (others => '0');
+          snap_menu_title    <= MENU_TITLE_BLANK;
+          snap_menu_artist   <= MENU_ARTIST_BLANK;
+          snap_menu_diff     <= MENU_DIFF_BLANK;
         else
           req_sync1_sys <= req_tog_pix;
           req_sync2_sys <= req_sync1_sys;
@@ -505,11 +594,20 @@ begin
             snap_pool_end_ms   <= pool_end_ms;
             snap_pool_hold     <= pool_hold;
             snap_pool_holding  <= pool_holding;
-            snap_button_level  <= button_level;
+            snap_button_level  <= lane_level;
             snap_game_state    <= game_state;
             snap_last_judgment <= last_judgment_r;
             snap_score         <= score_val;
             snap_combo         <= combo_val;
+            snap_ui_mode       <= ui_mode;
+            snap_menu_selected <= menu_selected;
+            snap_menu_count    <= menu_count;
+            snap_menu_error    <= menu_error;
+            snap_kbd_connected <= kbd_connected;
+            snap_menu_time_bcd <= menu_time_bcd;
+            snap_menu_title    <= menu_title;
+            snap_menu_artist   <= menu_artist;
+            snap_menu_diff     <= menu_diff;
             ack_tog_sys        <= not ack_tog_sys;
           end if;
         end if;
@@ -538,6 +636,15 @@ begin
           pix_last_judgment <= J_NONE;
           pix_score         <= (others => '0');
           pix_combo         <= (others => '0');
+          pix_ui_mode       <= UI_MODE_GAMEPLAY;
+          pix_menu_selected <= (others => '0');
+          pix_menu_count    <= (others => '0');
+          pix_menu_error    <= (others => '0');
+          pix_kbd_connected <= '0';
+          pix_menu_time_bcd <= (others => '0');
+          pix_menu_title    <= MENU_TITLE_BLANK;
+          pix_menu_artist   <= MENU_ARTIST_BLANK;
+          pix_menu_diff     <= MENU_DIFF_BLANK;
           pix_frame_update  <= '0';
         else
           vsync_d          <= vsync_i;
@@ -558,6 +665,15 @@ begin
             pix_last_judgment <= snap_last_judgment;
             pix_score         <= snap_score;
             pix_combo         <= snap_combo;
+            pix_ui_mode       <= snap_ui_mode;
+            pix_menu_selected <= snap_menu_selected;
+            pix_menu_count    <= snap_menu_count;
+            pix_menu_error    <= snap_menu_error;
+            pix_kbd_connected <= snap_kbd_connected;
+            pix_menu_time_bcd <= snap_menu_time_bcd;
+            pix_menu_title    <= snap_menu_title;
+            pix_menu_artist   <= snap_menu_artist;
+            pix_menu_diff     <= snap_menu_diff;
             cdc_busy_pix      <= '0';
             pix_frame_update  <= '1';
           elsif vsync_i = '1' and vsync_d = '0' and cdc_busy_pix = '0' then
@@ -574,11 +690,20 @@ begin
     pix_pool_end_ms   <= pool_end_ms;
     pix_pool_hold     <= pool_hold;
     pix_pool_holding  <= pool_holding;
-    pix_button_level  <= button_level;
+    pix_button_level  <= lane_level;
     pix_game_state    <= game_state;
     pix_last_judgment <= last_judgment_r;
     pix_score         <= score_val;
     pix_combo         <= combo_val;
+    pix_ui_mode       <= ui_mode;
+    pix_menu_selected <= menu_selected;
+    pix_menu_count    <= menu_count;
+    pix_menu_error    <= menu_error;
+    pix_kbd_connected <= kbd_connected;
+    pix_menu_time_bcd <= menu_time_bcd;
+    pix_menu_title    <= menu_title;
+    pix_menu_artist   <= menu_artist;
+    pix_menu_diff     <= menu_diff;
     pix_frame_update  <= vsync_i;
   end generate;
 
@@ -606,6 +731,15 @@ begin
       last_judgment_i => pix_last_judgment,
       score_i         => pix_score,
       combo_i         => pix_combo,
+      ui_mode_i       => pix_ui_mode,
+      menu_selected_i => pix_menu_selected,
+      menu_count_i    => pix_menu_count,
+      menu_error_i    => pix_menu_error,
+      kbd_connected_i => pix_kbd_connected,
+      menu_time_bcd_i => pix_menu_time_bcd,
+      menu_title_i    => pix_menu_title,
+      menu_artist_i   => pix_menu_artist,
+      menu_diff_i     => pix_menu_diff,
       rgb_o           => rgb_o,
       hsync_o         => hsync_o,
       vsync_o         => vsync_o,

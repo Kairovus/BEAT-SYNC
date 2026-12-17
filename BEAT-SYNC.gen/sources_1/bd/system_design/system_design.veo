@@ -90,7 +90,8 @@ system_design your_instance_name (
   .ac_pbdat(ac_pbdat), // output wire ac_pbdat
   .ac_muten(ac_muten), // output wire ac_muten
   .ac_scl(ac_scl), // inout wire ac_scl
-  .ac_sda(ac_sda) // inout wire ac_sda
+  .ac_sda(ac_sda), // inout wire ac_sda
+  .sw_i(sw_i) // input wire [3:0] sw_i
 );
 // INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 

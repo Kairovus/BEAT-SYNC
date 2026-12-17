@@ -1,7 +1,7 @@
 {
   "design": {
     "design_info": {
-      "boundary_crc": "0xBD978B3092C706DE",
+      "boundary_crc": "0xE6E7B4645D9B9544",
       "design_src": "SBD",
       "device": "xc7z010clg400-1",
       "name": "bd_e347",
@@ -308,7 +308,7 @@
         "vlnv": "xilinx.com:interface:aximm_rtl:1.0",
         "parameters": {
           "ADDR_WIDTH": {
-            "value": "6",
+            "value": "8",
             "value_src": "ip_prop"
           },
           "ARUSER_WIDTH": {
@@ -677,7 +677,7 @@
             "value": "1"
           },
           "M01_AXI_ADDR_WIDTH": {
-            "value": "6"
+            "value": "8"
           },
           "M01_AXI_ARUSER_WIDTH": {
             "value": "0"

@@ -1,103 +1,34 @@
-# Prioritized Task List
+# BEAT//SYNC — Task Status & Verification Matrix
 
-This list separates work that can be generated and checked in the repository from work that needs Vivado, Vitis, the official board files, or a physical Zybo Z7-10. Priority P0 is required before new gameplay RTL is expanded.
+Clear separation of what is **implemented & tested**, **implemented — pending physical Zybo Z7-10 hardware test**, **requires manual hardware configuration**, and **planned follow-up**.
 
-## P0 - Review and baseline
+## 1. Implemented & Tested (Host + Vivado XSim + Vivado/Vitis Builds)
 
-### AI/repository work
+- [x] **BSYN v1 converter & C loader** (`tools/bsyn_convert.py`, `software/src/bsyn_loader.c`, `tests/test_bsyn.py`, `software/tests/test_bsyn_loader.c`).
+- [x] **4-lane gameplay RTL with chords & hold notes** (`note_controller.vhd`, `hit_detector.vhd`, `score_controller.vhd`, `song_clock.vhd`, `chart_reader.vhd`, `game_fsm.vhd`) — hold press, sustain, timely release, early-release `J_MISS`, over-hold expiry, and `JUDGE_Y` hold-body clamping verified in XSim (`tb_hit_detector`, `tb_gameplay_chords`, `tb_beat_sync_core`).
+- [x] **Extended 256-byte AXI4-Lite interface & HDMI Menu Overlay** (`beat_sync_axi_regs.vhd`, `beat_sync_core.vhd`, `beat_sync_bd_wrapper.v`, `graphics_renderer.vhd`, `zybo_z7_10_switches.xdc`) — `KBD_LANES`, `HW_INPUTS` (`SW0..SW3` + `BTN0..BTN3` + W1C latches), `MENU_*` metadata, and multi-song chart reload verified in XSim (`tb_beat_sync_core`, `tb_hud_digits`).
+- [x] **microSD Song Library & Continuous PCM Streamer** (`song_library.c`, `sd_audio_stream.c`, `tools/prepare_sd_library.py`) — manifest CSV/metadata parsing, 64 KiB circular ring wraparound, misaligned chunk stitching, EOF, read error, and underrun detection verified in `software/tests/test_console_modules.c`.
+- [x] **USB HID Boot Protocol Keyboard Parser** (`hid_keyboard.c`) — `D/F/J/K` single keys, 2/3/4-key chords, hold sustain/release, `ErrorRollOver` (`0x01`) preservation, menu keys, and disconnect release verified in `software/tests/test_console_modules.c`.
+- [x] **Vivado 2026.1 synthesis, implementation, bitstream, and `.xsa` export** (`vivado/05_integrate_gameplay_core.tcl`) — HDMI, `BTN0..BTN3`, `SW0..SW3`, and SSM2603 pins verified.
+- [x] **Vitis 2026.1 standalone platform (`xilffs` + `fsbl.elf`), `beat_sync_app.elf`, and Bootgen `BOOT.BIN`** (`scripts/build_vitis_app.py`, `scripts/build_boot_bin.py`).
 
-- Review and approve [architecture.md](architecture.md), [interfaces.md](interfaces.md), and [beatmap-format.md](beatmap-format.md).
-- Freeze the first AXI register semantics and chart-load sequence.
-- Add a Python unit-test harness for the existing converter and BSYN byte layout.
-- Add a minimal four-key tap/hold fixture without copyrighted media.
-- Add VHDL testbench skeletons and simulator-independent expected vectors.
-- Record the chosen VHDL simulator and supported VHDL standard.
+## 2. Implemented — Pending Physical Zybo Z7-10 Hardware Verification
 
-### Manual/hardware work
+- [ ] Cold microSD boot from `BOOT.BIN` (`JP5 = SD`) with zero JTAG cable attached.
+- [ ] Live FatFs SD0 mount, `manifest.csv` display on HDMI, and multi-level switching via `SW0..SW3` + `BTN0`/`BTN1`.
+- [ ] Live continuous SD0 PCM audio streaming endurance at 48,828 Hz through SSM2603 `HPH OUT` (verify `UNDERRUNS=0` in UART log).
+- [ ] Live bare-metal **Zynq USB0 EHCI Host + USB3320 ULPI** (`zynq_ehci_kbd.c`) enumeration, `D/F/J/K` chord gameplay, disconnect/reconnect recovery, and latency measurement (`USB_MAX_POLL_US`) with a physical USB keyboard plugged into `J11`.
+- [ ] Verify end-of-song return to menu and loading a second song without reprogramming the FPGA.
 
-- Confirm the exact Zybo Z7-10 board revision and installed Vivado/Vitis versions.
-- Confirm the board part, PS7 preset, and available Digilent board repository.
-- Obtain the official Zybo Z7-10 Master XDC and board schematic; do not copy pin assignments from an unverified source.
-- Confirm the intended monitor resolution and refresh rate.
-- Confirm whether the first audio milestone is SSM2603 headphone/line output or another approved path.
+## 3. Requires Manual Hardware Configuration on Zybo Z7-10
 
-## P1 - Make the software contract executable
+- [ ] Format microSD card as **FAT32** and copy `BOOT.BIN` + `BEATSYNC/` from `tools/prepare_sd_library.py` output.
+- [ ] Set **`JP5` = `SD`** (two leftmost pins) and power-cycle for standalone boot (or `JP5 = JTAG` for XSDB debugging).
+- [ ] **Short `JP2`** and leave **`JP1` open** to supply 5 V VBUS to the USB-A Host receptacle (**`J11`**); never connect `J10` and `J11` simultaneously.
+- [ ] Connect 720p HDMI monitor to HDMI TX (`J8`), headphones/speakers to `HPH OUT` (green 3.5 mm jack), and optional USB-UART (`115200` baud) for diagnostics.
 
-### AI/repository work
+## 4. Planned Follow-Up (Not Blocking Standalone Bring-Up)
 
-- Implement timing-point/BPM extraction in the PS-side parser.
-- Add header/record size assertions, CRC verification, and malformed-chart diagnostics.
-- Separate parser, converter, and PS-loader responsibilities while preserving BSYN v1.
-- Add golden-file tests for sorting, lane mapping, taps, holds, empty charts, and boundary times.
-
-### Manual/hardware work
-
-- Build a Vitis BSP with the actual PS configuration and FatFs support.
-- Confirm SD-card boot/mount behavior on the target board.
-
-## P1 - Make the PL primitives measurable
-
-### AI/repository work
-
-- Add testbenches for game timer accuracy, note scheduling, movement, debounce/press edges, early/perfect/late judgment, misses, scoring, combo, and FSM transitions.
-- Resolve current prototype limitations: one active note per lane, provisional score formula, and external active-note inputs.
-- Keep test-only stimulus, file I/O, and waveform helpers out of synthesizable RTL.
-
-### Manual/hardware work
-
-- Select the simulator and confirm its VHDL-2008 support.
-- Review clock frequency assumptions against the PS and selected audio/video clocks.
-
-## P2 - Integrate PS and PL
-
-### AI/repository work
-
-- Implement the AXI4-Lite register block and chart-reader handshake.
-- Add AXI BRAM Controller/Block Memory Generator Tcl or block-design automation after the IP configuration is confirmed.
-- Add a PS transfer test and a PL chart-load simulation.
-- Add optional IRQ support only if status polling is inadequate.
-
-### Manual/hardware work
-
-- Configure the Zynq PS7, AXI interconnect, BRAM, and clocks in Vivado.
-- Verify generated base-address macros and address-map assignments.
-- Generate IP output products and export the hardware platform to Vitis.
-
-## P2 - Video
-
-### AI/repository work
-
-- Add pixel timing/coordinate testbench coverage.
-- Connect game state, score, combo, hit line, and note geometry to the renderer.
-- Add only the graphics needed for a readable first play screen.
-
-### Manual/hardware work
-
-- Select and configure the video timing generator, AXI4-Stream to Video Out path if needed, and Digilent RGB2DVI IP.
-- Confirm the physical Zybo Z7-10 revision and validate HDMI output against
-  the official board schematic.
-- Test the selected monitor and inspect synthesis/implementation timing.
-
-## P3 - Audio and final hardware validation
-
-### AI/repository work
-
-- Implement the audio adapter interface and synchronization tests.
-- Add SSM2603 codec-control/I2S RTL or software only after the board wiring and IP choice are confirmed.
-- Investigate HDMI audio packetization as a separate deliverable with its own test plan.
-- Add ILA probes and debug registers only where they answer a specific unresolved timing/transfer question.
-
-### Manual/hardware work
-
-- Validate codec reset/configuration and audible output on the board.
-- Measure sample tick, gameplay time, video timing, and input latency.
-- Verify HDMI audio independently; RGB2DVI video presence is not evidence of HDMI audio support.
-- Run full synthesis, implementation, bitstream download, reset, SD, video, input, scoring, and audio tests.
-
-## Explicitly not in the foundation stage
-
-- No large gameplay RTL expansion.
-- No generated XDC or guessed pin mappings.
-- No AXI DMA until BRAM/CPU transfer measurements justify it.
-- No claim that existing RTL simulates, synthesizes, or runs on hardware.
-- No assumption that RGB2DVI carries audio.
+- [ ] Pipeline one extra register stage in `graphics_renderer.vhd` (`clk_out1` 74.25 MHz) to close residual `-0.598 ns` setup slack to `> 0 ns` WNS (`clk_fpga_0` 50 MHz already closes with `+0.195 ns` WNS and 0 failing endpoints).
+- [ ] Optional HDMI audio data-island transmitter (independent of video-only `rgb2dvi`).
+- [ ] Optional multi-page button-only song browser if library exceeds 16 switch-addressable levels (keyboard `Left`/`Right` already browses all 32 entries).

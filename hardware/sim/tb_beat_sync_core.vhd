@@ -19,7 +19,7 @@ architecture sim of tb_beat_sync_core is
   signal pixel_rst : std_logic := '1';
 
   -- AXI4-Lite signals
-  signal awaddr  : std_logic_vector(5 downto 0) := (others => '0');
+  signal awaddr  : std_logic_vector(7 downto 0) := (others => '0');
   signal awvalid : std_logic := '0';
   signal awready : std_logic;
   signal wdata   : std_logic_vector(31 downto 0) := (others => '0');
@@ -29,7 +29,7 @@ architecture sim of tb_beat_sync_core is
   signal bresp   : std_logic_vector(1 downto 0);
   signal bvalid  : std_logic;
   signal bready  : std_logic := '0';
-  signal araddr  : std_logic_vector(5 downto 0) := (others => '0');
+  signal araddr  : std_logic_vector(7 downto 0) := (others => '0');
   signal arvalid : std_logic := '0';
   signal arready : std_logic;
   signal rdata   : std_logic_vector(31 downto 0);
@@ -46,6 +46,7 @@ architecture sim of tb_beat_sync_core is
 
   -- Inputs & video raster
   signal button_i     : std_logic_vector(3 downto 0) := (others => '0');
+  signal sw_i         : std_logic_vector(3 downto 0) := (others => '0');
   signal sample_tick  : std_logic := '0';
   signal pixel_x      : unsigned(11 downto 0) := (others => '0');
   signal pixel_y      : unsigned(10 downto 0) := (others => '0');
@@ -117,6 +118,7 @@ begin
       chart_bram_en_o       => bram_en,
       chart_bram_dout_i     => bram_dout,
       button_i              => button_i,
+      sw_i                  => sw_i,
       audio_sample_tick_i   => sample_tick,
       audio_level_i         => x"00001234",
       pixel_x_i             => pixel_x,
@@ -151,7 +153,7 @@ begin
       variable w_done  : boolean := false;
     begin
       wait until falling_edge(clk);
-      awaddr  <= std_logic_vector(to_unsigned(addr, 6));
+      awaddr  <= std_logic_vector(to_unsigned(addr, 8));
       awvalid <= '1';
       wdata   <= std_logic_vector(val);
       wstrb   <= "1111";
@@ -183,7 +185,7 @@ begin
     procedure axi_read(addr : natural; variable out_val : out std_logic_vector(31 downto 0)) is
     begin
       wait until falling_edge(clk);
-      araddr  <= std_logic_vector(to_unsigned(addr, 6));
+      araddr  <= std_logic_vector(to_unsigned(addr, 8));
       arvalid <= '1';
       rready  <= '1';
 
@@ -445,7 +447,96 @@ begin
     assert rd_val = x"00001234"
       report "AXI AUDIO_LEVEL readback mismatch" severity failure;
 
-    report "PASS: beat_sync_core end-to-end AXI load, BRAM scheduling, chords, hold sustain/release/early-drop, auto-miss, HUD/RBG render, and results" severity note;
+    -- 12. Verify HW_INPUTS switch/button readback + W1C press latch & HDMI menu overlay.
+    wait until falling_edge(clk);
+    sw_i <= "1010";
+    for i in 1 to 8 loop
+      wait until rising_edge(clk);
+    end loop;
+    axi_read(16#2C#, rd_val);
+    assert rd_val(7 downto 4) = "1010"
+      report "HW_INPUTS switch readback mismatch (expected 1010)" severity failure;
+    assert rd_val(11 downto 8) /= "0000"
+      report "HW_INPUTS button press latch should have recorded earlier presses" severity failure;
+    axi_write(16#2C#, x"00000F00"); -- W1C clear all button latches
+    axi_read(16#2C#, rd_val);
+    assert rd_val(11 downto 8) = "0000"
+      report "HW_INPUTS W1C did not clear button press latches" severity failure;
+
+    -- Write MENU_TITLE = "TEST" (LE: 'T'=54,'E'=45,'S'=53,'T'=54), MENU_CTRL = UI_MODE_MENU (1)
+    axi_write(16#40#, x"54534554");
+    axi_write(16#34#, x"00000123"); -- 01:23
+    axi_write(16#30#, x"00000411"); -- count=4, sel=1, ui_mode=MENU(1)
+    sync_video_snapshot;
+    wait until falling_edge(pixel_clk);
+    pixel_x      <= to_unsigned(128, 12); -- Row 2 Title char 0 ('T'), col 0, row 0 -> lit white (0xF8FCFA in RBG)
+    pixel_y      <= to_unsigned(280, 11);
+    active_video <= '1';
+    wait until rising_edge(pixel_clk);
+    wait for 1 ns;
+    assert rgb_o = x"F8FCFA"
+      report "Menu overlay Title char 'T' top-left pixel must be lit white" severity failure;
+    wait until falling_edge(pixel_clk);
+    active_video <= '0';
+
+    -- Return to gameplay UI mode and switch to Song 2 (verify clean reset & zero stale notes).
+    axi_write(16#30#, x"00000000"); -- UI_MODE_GAMEPLAY
+    axi_write(16#00#, to_unsigned(16#0C#, 32)); -- STOP | LOAD_BEGIN
+    write_bsyn_note(0, 100, 100, 0, 0, 0);      -- lane 0 tap (played by USB KBD)
+    write_bsyn_note(1, 100, 100, 2, 0, 1);      -- lane 2 tap (played by physical BTN2 simultaneously)
+    write_bsyn_note(2, 200, 350, 3, 1, 2);      -- lane 3 hold (played by USB KBD)
+    axi_write(16#10#, to_unsigned(3, 32));      -- CHART_COUNT = 3
+    axi_write(16#00#, to_unsigned(16#10#, 32)); -- LOAD_COMMIT
+    wait until rising_edge(clk);
+    wait for 1 ns;
+    assert score_o = 0 and combo_o = 0 and max_combo_o = 0 and song_time_ms_o = 0
+      report "Song 2 reload must reset score, combo, max_combo, and song_time_ms" severity failure;
+    assert game_state = STATE_READY
+      report "Core must enter STATE_READY after Song 2 LOAD_COMMIT" severity failure;
+
+    -- Start Song 2 and test mixed USB keyboard (lane 0) + physical button (lane 2) simultaneous chord.
+    axi_write(16#00#, to_unsigned(16#01#, 32)); -- START
+    advance_ms(100);
+    -- Press physical BTN2 (takes 4 clocks to debounce) and set KBD_LANES lane 0 + connected bit.
+    wait until falling_edge(clk);
+    button_i <= "0100";
+    axi_write(16#28#, x"00000011"); -- kbd_connected=1, lane 0 = 1
+    for i in 1 to 8 loop
+      wait until rising_edge(clk);
+    end loop;
+    wait for 1 ns;
+    assert score_o = to_unsigned(601, 32) and combo_o = to_unsigned(2, 16)
+      report "Mixed USB keyboard + physical button chord failed" severity failure;
+
+    -- Release both and test USB keyboard hold note on lane 3 (t = 200..350 ms).
+    wait until falling_edge(clk);
+    button_i <= "0000";
+    axi_write(16#28#, x"00000010"); -- kbd_connected=1, lanes=0000
+    for i in 1 to 8 loop
+      wait until rising_edge(clk);
+    end loop;
+
+    advance_ms(100); -- t = 200 ms
+    axi_write(16#28#, x"00000018"); -- kbd lane 3 = 1 (press hold head)
+    for i in 1 to 4 loop
+      wait until rising_edge(clk);
+    end loop;
+    wait for 1 ns;
+    -- Head PERFECT: 601 + (300 + 2) = 903, combo 3
+    assert score_o = to_unsigned(903, 32) and combo_o = to_unsigned(3, 16)
+      report "USB keyboard hold head hit failed" severity failure;
+
+    advance_ms(150); -- t = 350 ms
+    axi_write(16#28#, x"00000010"); -- kbd lane 3 = 0 (release hold tail)
+    for i in 1 to 4 loop
+      wait until rising_edge(clk);
+    end loop;
+    wait for 1 ns;
+    -- Tail PERFECT: 903 + (300 + 3) = 1206, combo 4, song finishes -> STATE_RESULTS
+    assert score_o = to_unsigned(1206, 32) and combo_o = to_unsigned(4, 16) and game_state = STATE_RESULTS
+      report "USB keyboard hold tail release / Song 2 completion failed" severity failure;
+
+    report "PASS: beat_sync_core end-to-end AXI load, BRAM scheduling, chords, hold sustain/release/early-drop, USB keyboard, switches, menu overlay, and song reload" severity note;
     stop;
     wait;
   end process;

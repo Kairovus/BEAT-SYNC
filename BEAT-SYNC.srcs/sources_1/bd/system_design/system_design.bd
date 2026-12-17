@@ -1,7 +1,7 @@
 {
   "design": {
     "design_info": {
-      "boundary_crc": "0xB8B09B1AFF9B5973",
+      "boundary_crc": "0xACD98C518383CEF9",
       "device": "xc7z010clg400-1",
       "gen_directory": "../../../../BEAT-SYNC.gen/sources_1/bd/system_design",
       "name": "system_design",
@@ -315,6 +315,11 @@
       },
       "ac_sda": {
         "direction": "IO"
+      },
+      "sw_i": {
+        "direction": "I",
+        "left": "3",
+        "right": "0"
       }
     },
     "components": {
@@ -1871,7 +1876,7 @@
                 "value_src": "constant"
               },
               "ADDR_WIDTH": {
-                "value": "6",
+                "value": "8",
                 "value_src": "constant"
               },
               "FREQ_HZ": {
@@ -1968,7 +1973,7 @@
               "AWADDR": {
                 "physical_name": "s_axi_awaddr",
                 "direction": "I",
-                "left": "5",
+                "left": "7",
                 "right": "0"
               },
               "AWVALID": {
@@ -2016,7 +2021,7 @@
               "ARADDR": {
                 "physical_name": "s_axi_araddr",
                 "direction": "I",
-                "left": "5",
+                "left": "7",
                 "right": "0"
               },
               "ARVALID": {
@@ -2177,6 +2182,11 @@
             }
           },
           "button_i": {
+            "direction": "I",
+            "left": "3",
+            "right": "0"
+          },
+          "sw_i": {
             "direction": "I",
             "left": "3",
             "right": "0"
@@ -2537,6 +2547,12 @@
           "video_timing_0/rst_i",
           "rgb2dvi_0/aRst",
           "beat_sync_core_0/pixel_rst_i"
+        ]
+      },
+      "sw_i_1": {
+        "ports": [
+          "sw_i",
+          "beat_sync_core_0/sw_i"
         ]
       },
       "tie_high_dout": {

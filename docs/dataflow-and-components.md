@@ -119,14 +119,15 @@ flowchart LR
 ## 3. Input Handler Deep Dive (`rtl/input_controller.vhd`)
 
 ### Hardware Mapping
-Defined in `hardware/constraints/zybo_z7_10_buttons.xdc` (`LVCMOS33`, active-high pushbuttons):
+Defined in `hardware/constraints/zybo_z7_10_buttons.xdc` and `hardware/constraints/zybo_z7_10_switches.xdc` (`LVCMOS33`, active-high pushbuttons & slide switches), plus USB HID keyboard (`KBD_LANES[3:0]` @ `0x28`):
 
-| Signal | Zybo Button | FPGA Pin | Playfield Lane |
+| Signal | Hardware Control / Key | FPGA Pin / Source | Function |
 | --- | --- | --- | --- |
-| `button_i[0]` | `BTN0` | `K18` | Lane 0 (Leftmost, `B0`) |
-| `button_i[1]` | `BTN1` | `P16` | Lane 1 (`B1`) |
-| `button_i[2]` | `BTN2` | `K19` | Lane 2 (`B2`) |
-| `button_i[3]` | `BTN3` | `Y16` | Lane 3 (Rightmost, `B3`) |
+| `button_i[0]` | `BTN0` (or USB `D`) | `K18` / `KBD_LANES[0]` | Lane 0 (Leftmost, `B0`) / Menu Confirm (`BTN0`) |
+| `button_i[1]` | `BTN1` (or USB `F`) | `P16` / `KBD_LANES[1]` | Lane 1 (`B1`) / Menu Back & Rescan (`BTN1`) |
+| `button_i[2]` | `BTN2` (or USB `J`) | `K19` / `KBD_LANES[2]` | Lane 2 (`B2`) |
+| `button_i[3]` | `BTN3` (or USB `K`) | `Y16` / `KBD_LANES[3]` | Lane 3 (Rightmost, `B3`) |
+| `sw_i[3:0]` | `SW0..SW3` | `G15, P15, W13, T16` | 4-bit binary level selection (`0..15`) read via `HW_INPUTS[7:4]` |
 
 ### Internal 3-Stage Pipeline (per lane, 50 MHz `clk_i`)
 
@@ -213,18 +214,22 @@ stable[3:0] ───────────────────► button_
 
 | Component | File | Responsibility |
 | --- | --- | --- |
-| **PS Main App** | `software/src/main.c` | Bare-metal ARM application: resolves chart/audio source (JTAG DDR3 → SD FatFs → embedded demo), loads chart to PL, waits for codec ready, prefills and streams PCM to PL FIFO every ~1 ms, logs state/score over UART, and auto-replays after `STATE_RESULTS`. |
+| **PS Main App** | `software/src/main.c` | Standalone console FSM (`BOOT → SD_INIT → LIBRARY → MENU → LOAD → PLAY → RESULTS → MENU`): polls USB HID keyboard + `HW_INPUTS`, updates `MENU_*` HDMI overlay, loads selected song into BRAM, streams SD PCM audio at ~250 µs cadence, and preserves JTAG DDR3 staging / embedded demo fallbacks. |
+| **Song Library** | `software/src/song_library.c` | Zero-`malloc` FAT32 `manifest.csv` and `metadata.txt` parser (up to 32 songs), menu ASCII word packer, and `MM:SS` BCD duration encoder. |
+| **SD Audio Stream** | `software/src/sd_audio_stream.c` | Continuous 48,828 Hz stereo PCM streamer using a 64 KiB static circular RAM ring (`~335 ms`), 4 KiB chunked FatFs reads gated by PL FIFO headroom (`>= 768` samples), underrun/EOF/error tracking, plus memory-buffer backend for JTAG DDR3. |
+| **USB HID Parser** | `software/src/hid_keyboard.c` | Hardware-independent USB HID Boot Protocol 8-byte report parser (`D/F/J/K` → lanes `0..3`, 6KRO chords/holds/releases, rollover preservation, menu keys, disconnect release). |
+| **Zynq EHCI Host** | `software/src/zynq_ehci_kbd.c` | Bare-metal Zynq-7000 `USB0` (`0xE000_2000`) ChipIdea EHCI Host + Microchip USB3320 ULPI driver (MIO 46 reset, ULPI VBUS drive, non-blocking attach/reset/enumeration, Periodic Frame List Interrupt IN polling). |
 | **BSYN Loader** | `software/src/bsyn_loader.c` | Validates BSYN v1 headers, payload size, IEEE CRC-32, note kinds/lanes, and monotonic ordering; executes the `STOP/LOAD_BEGIN → BRAM write → CHART_COUNT → LOAD_COMMIT → poll CHART_READY` protocol. |
-| **Reg / Format Headers** | `software/include/beat_sync_regs.h`, `bsyn_format.h` | Exact C definitions matching `beat_sync_axi_regs.vhd` and the 64B/16B packed BSYN v1 binary structs. |
-| **Beatmap Converter** | `tools/bsyn_convert.py` | Zero-dependency Python CLI converting 4-key osu!mania `.osu` files (taps & holds) into validated, sorted, CRC-protected `.bsyn` files. |
-| **Audio Converter** | `tools/audio_to_pcm.py` | Python CLI decoding `.ogg/.mp3/.wav/.flac` (via `miniaudio`, `ffmpeg`, or stdlib WAV) to 48,828 Hz 16-bit stereo raw `.pcm`. |
-| **JTAG Runner** | `scripts/run_song_jtag.tcl` | XSDB script that programs the FPGA bitstream, runs `ps7_init`, uploads `.bsyn` + `.pcm` + `"BSAU"` staging header to DDR3, and launches `beat_sync_app.elf` without needing a microSD card. |
+| **Reg / Format Headers** | `software/include/beat_sync_regs.h`, `bsyn_format.h` | Exact C definitions matching `beat_sync_axi_regs.vhd` (256-byte register map) and the 64B/16B packed BSYN v1 binary structs. |
+| **SD Packager** | `tools/prepare_sd_library.py` | Assembles a ready-to-copy FAT32 `BEATSYNC/` library (`manifest.csv`, `metadata.txt`, `chart.bsyn`, `audio.pcm`) + optional `BOOT.BIN`. |
+| **Beatmap & Audio Converters** | `tools/bsyn_convert.py`, `tools/audio_to_pcm.py` | Host CLIs converting `.osu` → `.bsyn` v1 and `.ogg/.mp3/.wav/.flac` → 48,828 Hz 16-bit stereo `.pcm`. |
+| **Boot & JTAG Scripts** | `scripts/build_vitis_app.py`, `scripts/build_boot_bin.py`, `scripts/run_song_jtag.tcl`, `scripts/run_on_zybo.tcl` | Headless Vitis 2026.1 ELF/FSBL build, Bootgen `BOOT.BIN` generator, and preserved XSDB JTAG runners. |
 
 ---
 
 ## 5. Quick Interface Reference
 
-### AXI4-Lite Register Map (`beat_sync_axi_regs`)
+### AXI4-Lite Register Map (`beat_sync_axi_regs`, 256 Bytes @ `0x40000000`)
 
 | Offset | Name | Access | Bit Layout |
 | --- | --- | --- | --- |
@@ -238,6 +243,11 @@ stable[3:0] ───────────────────► button_
 | `0x1C` | `COMBO_INFO` | R | `[31:16]` `max_combo`, `[15:0]` `combo` |
 | `0x20` | `AUDIO_FIFO_DATA` | W | Packed stereo PCM: `[31:16]` Right `int16`, `[15:0]` Left `int16` |
 | `0x24` | `AUDIO_FIFO_STATUS` | R | `[15:0]` FIFO count, `[16]` full, `[17]` empty, `[18]` I2C `init_done`, `[19]` `init_err` |
+| `0x28` | `KBD_LANES` | RW | `[3:0]` USB HID lane bitmask (`D/F/J/K`), `[4]` USB keyboard connected |
+| `0x2C` | `HW_INPUTS` | R / W1C | `[3:0]` `BTN0..3`, `[7:4]` `SW0..3`, `[11:8]` `BTN0..3` press latches (W1C), `[15:12]` merged `lane_level` |
+| `0x30` | `MENU_CTRL` | RW | `[2:0]` `ui_mode`, `[7:4]` `selected_idx`, `[15:8]` `song_count`, `[19:16]` `error_code` |
+| `0x34` | `MENU_TIME_INFO` | RW | `[15:0]` 4-digit `MM:SS` BCD duration |
+| `0x40`–`0x8C` | `MENU_TITLE/ARTIST/DIFF` | RW | 32B title (`0x40..0x5C`), 32B artist (`0x60..0x7C`), 16B diff (`0x80..0x8C`), ASCII LE |
 
 ### Chart BRAM Record Layout (16 bytes / 4×32-bit words, little-endian)
 

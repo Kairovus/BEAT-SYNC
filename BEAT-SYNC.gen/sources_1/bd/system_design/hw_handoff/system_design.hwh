@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
-<EDKSYSTEM EDWVERSION="1.2" TIMESTAMP="Fri Dec  4 14:32:14 2026" VIVADOVERSION="2026.1">
+<EDKSYSTEM EDWVERSION="1.2" TIMESTAMP="Mon Dec 14 22:21:43 2026" VIVADOVERSION="2026.1">
 
   <SYSTEMINFO ARCH="zynq" BOARD="digilentinc.com:zybo-z7-10:part0:1.2" DEVICE="7z010" NAME="system_design" PACKAGE="clg400" SPEEDGRADE="-1"/>
 
@@ -187,6 +187,11 @@
     <PORT DIR="O" LEFT="0" NAME="ps_reset_asserted" POLARITY="ACTIVE_HIGH" RIGHT="0" SIGIS="undef" SIGNAME="reset_polarity_Res">
       <CONNECTIONS>
         <CONNECTION INSTANCE="reset_polarity" PORT="Res"/>
+      </CONNECTIONS>
+    </PORT>
+    <PORT DIR="I" LEFT="3" NAME="sw_i" RIGHT="0" SIGIS="undef" SIGNAME="External_Ports_sw_i">
+      <CONNECTIONS>
+        <CONNECTION INSTANCE="beat_sync_core_0" PORT="sw_i"/>
       </CONNECTIONS>
     </PORT>
   </EXTERNALPORTS>
@@ -907,7 +912,7 @@
             <CONNECTION INSTANCE="v_tc_0" PORT="s_axi_wvalid"/>
           </CONNECTIONS>
         </PORT>
-        <PORT DIR="O" LEFT="5" NAME="M01_AXI_araddr" RIGHT="0" SIGIS="undef" SIGNAME="axi_smc_0_M01_AXI_araddr">
+        <PORT DIR="O" LEFT="7" NAME="M01_AXI_araddr" RIGHT="0" SIGIS="undef" SIGNAME="axi_smc_0_M01_AXI_araddr">
           <CONNECTIONS>
             <CONNECTION INSTANCE="beat_sync_core_0" PORT="s_axi_araddr"/>
           </CONNECTIONS>
@@ -922,7 +927,7 @@
             <CONNECTION INSTANCE="beat_sync_core_0" PORT="s_axi_arvalid"/>
           </CONNECTIONS>
         </PORT>
-        <PORT DIR="O" LEFT="5" NAME="M01_AXI_awaddr" RIGHT="0" SIGIS="undef" SIGNAME="axi_smc_0_M01_AXI_awaddr">
+        <PORT DIR="O" LEFT="7" NAME="M01_AXI_awaddr" RIGHT="0" SIGIS="undef" SIGNAME="axi_smc_0_M01_AXI_awaddr">
           <CONNECTIONS>
             <CONNECTION INSTANCE="beat_sync_core_0" PORT="s_axi_awaddr"/>
           </CONNECTIONS>
@@ -1415,7 +1420,7 @@
           </PORTMAPS>
         </BUSINTERFACE>
         <BUSINTERFACE BUSNAME="axi_smc_0_M01_AXI" DATAWIDTH="32" NAME="M01_AXI" TYPE="MASTER" VLNV="xilinx.com:interface:aximm:1.0">
-          <PARAMETER NAME="ADDR_WIDTH" VALUE="6"/>
+          <PARAMETER NAME="ADDR_WIDTH" VALUE="8"/>
           <PARAMETER NAME="ARUSER_WIDTH" VALUE="0"/>
           <PARAMETER NAME="AWUSER_WIDTH" VALUE="0"/>
           <PARAMETER NAME="BUSER_WIDTH" VALUE="0"/>
@@ -1666,7 +1671,7 @@
             <CONNECTION INSTANCE="processing_system7_0" PORT="FCLK_CLK0"/>
           </CONNECTIONS>
         </PORT>
-        <PORT DIR="I" LEFT="5" NAME="s_axi_araddr" RIGHT="0" SIGIS="undef" SIGNAME="axi_smc_0_M01_AXI_araddr">
+        <PORT DIR="I" LEFT="7" NAME="s_axi_araddr" RIGHT="0" SIGIS="undef" SIGNAME="axi_smc_0_M01_AXI_araddr">
           <CONNECTIONS>
             <CONNECTION INSTANCE="axi_smc_0" PORT="M01_AXI_araddr"/>
           </CONNECTIONS>
@@ -1686,7 +1691,7 @@
             <CONNECTION INSTANCE="axi_smc_0" PORT="M01_AXI_arvalid"/>
           </CONNECTIONS>
         </PORT>
-        <PORT DIR="I" LEFT="5" NAME="s_axi_awaddr" RIGHT="0" SIGIS="undef" SIGNAME="axi_smc_0_M01_AXI_awaddr">
+        <PORT DIR="I" LEFT="7" NAME="s_axi_awaddr" RIGHT="0" SIGIS="undef" SIGNAME="axi_smc_0_M01_AXI_awaddr">
           <CONNECTIONS>
             <CONNECTION INSTANCE="axi_smc_0" PORT="M01_AXI_awaddr"/>
           </CONNECTIONS>
@@ -1756,6 +1761,11 @@
             <CONNECTION INSTANCE="axi_smc_0" PORT="M01_AXI_wvalid"/>
           </CONNECTIONS>
         </PORT>
+        <PORT DIR="I" LEFT="3" NAME="sw_i" RIGHT="0" SIGIS="undef" SIGNAME="External_Ports_sw_i">
+          <CONNECTIONS>
+            <CONNECTION INSTANCE="External_Ports" PORT="sw_i"/>
+          </CONNECTIONS>
+        </PORT>
         <PORT DIR="I" NAME="vsync_i" SIGIS="undef" SIGNAME="video_timing_0_vsync_o">
           <CONNECTIONS>
             <CONNECTION INSTANCE="video_timing_0" PORT="vsync_o"/>
@@ -1769,7 +1779,7 @@
       </PORTS>
       <BUSINTERFACES>
         <BUSINTERFACE BUSNAME="axi_smc_0_M01_AXI" DATAWIDTH="32" NAME="S_AXI" TYPE="SLAVE" VLNV="xilinx.com:interface:aximm:1.0">
-          <PARAMETER NAME="ADDR_WIDTH" VALUE="6"/>
+          <PARAMETER NAME="ADDR_WIDTH" VALUE="8"/>
           <PARAMETER NAME="ARUSER_WIDTH" VALUE="0"/>
           <PARAMETER NAME="AWUSER_WIDTH" VALUE="0"/>
           <PARAMETER NAME="BUSER_WIDTH" VALUE="0"/>

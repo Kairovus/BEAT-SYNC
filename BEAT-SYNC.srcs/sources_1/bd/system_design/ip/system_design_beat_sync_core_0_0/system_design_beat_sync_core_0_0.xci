@@ -48,7 +48,7 @@
         "s_axi_aresetn": [ { "direction": "in" } ],
         "pixel_clk_i": [ { "direction": "in" } ],
         "pixel_rst_i": [ { "direction": "in" } ],
-        "s_axi_awaddr": [ { "direction": "in", "size_left": "5", "size_right": "0", "driver_value": "0" } ],
+        "s_axi_awaddr": [ { "direction": "in", "size_left": "7", "size_right": "0", "driver_value": "0" } ],
         "s_axi_awvalid": [ { "direction": "in", "driver_value": "0" } ],
         "s_axi_awready": [ { "direction": "out" } ],
         "s_axi_wdata": [ { "direction": "in", "size_left": "31", "size_right": "0", "driver_value": "0" } ],
@@ -58,7 +58,7 @@
         "s_axi_bresp": [ { "direction": "out", "size_left": "1", "size_right": "0" } ],
         "s_axi_bvalid": [ { "direction": "out" } ],
         "s_axi_bready": [ { "direction": "in", "driver_value": "0" } ],
-        "s_axi_araddr": [ { "direction": "in", "size_left": "5", "size_right": "0", "driver_value": "0" } ],
+        "s_axi_araddr": [ { "direction": "in", "size_left": "7", "size_right": "0", "driver_value": "0" } ],
         "s_axi_arvalid": [ { "direction": "in", "driver_value": "0" } ],
         "s_axi_arready": [ { "direction": "out" } ],
         "s_axi_rdata": [ { "direction": "out", "size_left": "31", "size_right": "0" } ],
@@ -73,6 +73,7 @@
         "bram_din": [ { "direction": "out", "size_left": "31", "size_right": "0" } ],
         "bram_dout": [ { "direction": "in", "size_left": "31", "size_right": "0", "driver_value": "8" } ],
         "button_i": [ { "direction": "in", "size_left": "3", "size_right": "0" } ],
+        "sw_i": [ { "direction": "in", "size_left": "3", "size_right": "0" } ],
         "pixel_x_i": [ { "direction": "in", "size_left": "11", "size_right": "0" } ],
         "pixel_y_i": [ { "direction": "in", "size_left": "10", "size_right": "0" } ],
         "hsync_i": [ { "direction": "in" } ],
@@ -161,7 +162,7 @@
           "parameters": {
             "PROTOCOL": [ { "value": "AXI4LITE", "value_src": "constant", "value_permission": "bd_and_user", "usage": "all" } ],
             "DATA_WIDTH": [ { "value": "32", "value_src": "constant", "value_permission": "bd_and_user", "format": "long", "usage": "all" } ],
-            "ADDR_WIDTH": [ { "value": "6", "value_src": "constant", "value_permission": "bd_and_user", "format": "long", "usage": "all" } ],
+            "ADDR_WIDTH": [ { "value": "8", "value_src": "constant", "value_permission": "bd_and_user", "format": "long", "usage": "all" } ],
             "FREQ_HZ": [ { "value": "50000000", "value_src": "constant", "value_permission": "bd_and_user", "format": "long", "usage": "all" } ],
             "HAS_BRESP": [ { "value": "1", "value_src": "constant", "value_permission": "bd_and_user", "format": "long", "usage": "all" } ],
             "HAS_RRESP": [ { "value": "1", "value_src": "constant", "value_permission": "bd_and_user", "format": "long", "usage": "all" } ],
@@ -250,5 +251,5 @@
       }
     }
   },
-  "checksum": "e12858f0"
+  "checksum": "b3fdf32b"
 }

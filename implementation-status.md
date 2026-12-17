@@ -111,3 +111,47 @@ Status: RTL simulation, BD integration, bitstream, `.xsa` export, and Vitis
   `xilffs` FatFs and embedded `demo_4k.bsyn` fallback) with zero warnings.
 - Launch on physical Zybo Z7-10 via JTAG with `xsdb scripts/run_on_zybo.tcl`.
   Physical gameplay test, audio output, and non-volatile boot remain pending.
+
+## Milestone 6 — Standalone SD-Card Console, Multi-Level Menu, Hold Notes & USB HID Keyboard
+
+Status: **Implemented & verified offline** (host C/Python tests, Vivado 2026.1 XSim, Vivado bitstream + `.xsa`, Vitis 2026.1 ELF + FSBL, Bootgen `BOOT.BIN`); **physical Zybo Z7-10 hardware validation pending**.
+
+### Implemented & Verified
+- **Hold-Note Sustain & Release (`rtl/note_controller.vhd`, `rtl/hit_detector.vhd`, `rtl/beat_sync_core.vhd`, `rtl/graphics_renderer.vhd`):**
+  - Hold heads hit with `PERFECT`/`GREAT`/`GOOD` enter per-lane `lane_holding` sustain state (anchoring the rendered head at `JUDGE_Y` while the hold body shrinks).
+  - Tail release judged against `end_ms` (`25/50/100 ms`; releasing outside `100 ms` drops as `J_MISS`; holding past `end_ms + 120 ms` auto-expires as `J_MISS`).
+- **256-Byte Extended AXI4-Lite Map, Switches & HDMI Menu Overlay (`rtl/beat_sync_axi_regs.vhd`, `rtl/beat_sync_core.vhd`, `rtl/beat_sync_bd_wrapper.v`, `rtl/graphics_renderer.vhd`, `hardware/constraints/zybo_z7_10_switches.xdc`):**
+  - Added `SW0..SW3` (`G15, P15, W13, T16`, `LVCMOS33`), debounced via `input_controller`, exposed via `HW_INPUTS` (`0x2C`) with W1C button press latches.
+  - Added `KBD_LANES` (`0x28`) OR-merged with debounced physical `BTN0..BTN3` for zero-latency keyboard chords + zero-interference physical button fallback.
+  - Added `MENU_CTRL` (`0x30`), `MENU_TIME_INFO` (`0x34`), and `MENU_TITLE/ARTIST/DIFF` (`0x40..0x8C`) routed across the VSYNC CDC bridge to render a 720p full-ASCII Menu / Loading / SD-Error overlay.
+- **microSD Song Library & Continuous PCM Streaming (`software/src/song_library.c`, `software/src/sd_audio_stream.c`, `tools/prepare_sd_library.py`):**
+  - Static zero-`malloc` `manifest.csv` / `metadata.txt` library index (`<= 32` songs) under `0:/BEATSYNC/`.
+  - 64 KiB circular stereo PCM ring buffer (`~335 ms`) refilled in 4 KiB FatFs chunks gated on PL FIFO headroom (`>= 768` samples), with EOF, SD error, and FIFO underrun handling, plus memory-buffer backend preserving JTAG DDR3 staging.
+- **USB HID Boot Keyboard Host (`software/src/hid_keyboard.c`, `software/src/zynq_ehci_kbd.c`):**
+  - Because Vitis 2026.1 `xusbps_v2_11` is Device-mode only, implemented a clean, non-blocking bare-metal Zynq-7000 `USB0` (`0xE000_2000`) ChipIdea EHCI Host + Microchip USB3320 ULPI driver (MIO 46 reset, ULPI VBUS drive, Periodic Frame List Interrupt IN polling) feeding a host-tested HID Boot Protocol parser (`D/F/J/K` → lanes `0..3`, 6KRO chords/holds/releases, rollover preservation, disconnect clear).
+- **Standalone SD Boot (`scripts/build_boot_bin.py`):**
+  - Generated `build/BOOT.BIN` (`2,319,236` bytes) packaging `fsbl.elf` (`178,097` B text+data+bss), `system_design_wrapper.bit`, and `beat_sync_app.elf` (`540,960` B, zero compiler warnings).
+  - Assembled ready-to-copy sample FAT32 image in `build/sd_card/` (`BOOT.BIN` + `BEATSYNC/library/manifest.csv` + `song_001` & `song_002`).
+- **Simulation, Host Tests & Post-Route Timing:**
+  - Vivado 2026.1 XSim passes `tb_hit_detector`, `tb_gameplay_chords`, `tb_beat_sync_core` (incl. hold sustain/release/early-drop, `KBD_LANES`, `HW_INPUTS`, `MENU_*` pixels, Song 2 reload), `tb_hud_digits`, and `beat_sync_bd_wrapper` elaboration.
+  - Host C unit tests (`test_bsyn_loader.c`, `test_console_modules.c` compiled with `-Wall -Wextra -Werror`) and Python unit tests (`tests/test_bsyn.py`, 8/8) all pass.
+  - Vivado 2026.1 post-route timing: `clk_fpga_0` (50 MHz gameplay/AXI/audio) **0 failing endpoints** (`WNS +0.195 ns`, `WHS +0.050 ns`); inter-clock CDC **0 failing endpoints**; `clk_out1` (74.25 MHz pixel domain) `WHS +0.053 ns` (0 hold violations), residual `WNS -0.598 ns` across 186 endpoints (follow-up: add 1 pipeline stage in `graphics_renderer.vhd` for full `> 0 ns` pixel-domain signoff). All HDMI, `BTN0..BTN3`, `SW0..SW3`, and SSM2603 pins verified in placed design.
+
+### Physical Zybo Z7-10 Hardware Verification Procedure (Pending Board Access)
+
+Prerequisites: FAT32 microSD with contents of `build/sd_card/` in slot **`J4`**, **`JP5 = SD`** (two leftmost pins), **`JP2` shorted & `JP1` open** (for 5 V VBUS on USB-A Host **`J11`**), HDMI monitor (`J8`), headphones (`HPH OUT`), optional UART (`115200` baud).
+
+1. Power on the Zybo Z7-10 without JTAG connected; verify FSBL configures PL (`LD0` heartbeat blinks, `LD3` PLL locked) and UART prints `BEAT//SYNC Standalone Console`.
+2. Verify microSD mounts (`SD library loaded: N songs from 0:/BEATSYNC/library/manifest.csv`).
+3. Confirm the 720p HDMI Menu displays `BEAT//SYNC`, `SELECT LEVEL`, song title, artist, difficulty, `MM:SS` duration, and `LVL 01/NN`.
+4. Toggle `SW0–SW3` and verify the displayed level index and metadata update live.
+5. Press `BTN0` to confirm; verify brief `LOADING SONG...` banner, chart BRAM commit, and transition to gameplay playfield.
+6. Verify continuous 48,828 Hz song audio plays cleanly through SSM2603 `HPH OUT` mixed with hitsounds.
+7. Play through the song and confirm UART end-of-song summary reports `UNDERRUNS=0`.
+8. Test gameplay using onboard `BTN0–BTN3` (single notes, chords, and hold notes).
+9. Plug a standard USB keyboard into **`J11`**; verify UART logs `USB0: HID Boot Keyboard ready`, HDMI menu shows `INPUT: USB KBD (DFJK)`, and `D/F/J/K` trigger lanes `0–3`.
+10. Test simultaneous 2/3/4-key keyboard chords, hold sustain/release, and hot-unplug/replug recovery (confirm zero stuck lanes on disconnect).
+11. Finish the song and verify transition to `RESULTS`, then press `BTN0`/`BTN1`/`Enter`/`Esc` to return to the level selection menu (no auto-replay).
+12. Select a different song with `SW0–SW3` and press `BTN0`; verify the new chart & audio play cleanly without reprogramming the FPGA and with reset score/combo.
+13. Power-cycle the board with JTAG unplugged and confirm repeatable standalone cold boot to the menu.
+

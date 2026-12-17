@@ -126,7 +126,9 @@ module system_design_sv (
   (* X_INTERFACE_IGNORE = "true" *)
   inout wire ac_scl,
   (* X_INTERFACE_IGNORE = "true" *)
-  inout wire ac_sda
+  inout wire ac_sda,
+  (* X_INTERFACE_IGNORE = "true" *)
+  input wire [3:0] sw_i
 );
 
   system_design inst (
@@ -166,7 +168,8 @@ module system_design_sv (
     .ac_pbdat(ac_pbdat),
     .ac_muten(ac_muten),
     .ac_scl(ac_scl),
-    .ac_sda(ac_sda)
+    .ac_sda(ac_sda),
+    .sw_i(sw_i)
   );
 
 endmodule

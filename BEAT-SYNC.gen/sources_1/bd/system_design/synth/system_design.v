@@ -2,7 +2,7 @@
 //Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 //--------------------------------------------------------------------------------
 //Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
-//Date        : Fri Dec  4 14:32:12 2026
+//Date        : Mon Dec 14 22:21:39 2026
 //Host        : LAPTOP-Bahari running 64-bit major release  (build 9200)
 //Command     : generate_target system_design.bd
 //Design      : system_design
@@ -48,7 +48,8 @@ module system_design
     hdmi_tx_clk_p,
     hdmi_tx_data_n,
     hdmi_tx_data_p,
-    ps_reset_asserted);
+    ps_reset_asserted,
+    sw_i);
   (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR ADDR" *) (* X_INTERFACE_MODE = "Master" *) (* X_INTERFACE_PARAMETER = "XIL_INTERFACENAME DDR, AXI_ARBITRATION_SCHEME TDM, BURST_LENGTH 8, CAN_DEBUG false, CAS_LATENCY 11, CAS_WRITE_LATENCY 11, CS_ENABLED true, DATA_MASK_ENABLED true, DATA_WIDTH 8, MEMORY_TYPE COMPONENTS, MEM_ADDR_MAP ROW_COLUMN_BANK, SLOT Single, TIMEPERIOD_PS 1250" *) inout [14:0]DDR_addr;
   (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR BA" *) inout [2:0]DDR_ba;
   (* X_INTERFACE_INFO = "xilinx.com:interface:ddrx:1.0 DDR CAS_N" *) inout DDR_cas_n;
@@ -86,6 +87,7 @@ module system_design
   output [2:0]hdmi_tx_data_n;
   output [2:0]hdmi_tx_data_p;
   output [0:0]ps_reset_asserted;
+  input [3:0]sw_i;
 
   wire [14:0]DDR_addr;
   wire [2:0]DDR_ba;
@@ -139,10 +141,10 @@ module system_design
   wire axi_smc_0_M00_AXI_WREADY;
   wire [3:0]axi_smc_0_M00_AXI_WSTRB;
   wire axi_smc_0_M00_AXI_WVALID;
-  wire [5:0]axi_smc_0_M01_AXI_ARADDR;
+  wire [7:0]axi_smc_0_M01_AXI_ARADDR;
   wire axi_smc_0_M01_AXI_ARREADY;
   wire axi_smc_0_M01_AXI_ARVALID;
-  wire [5:0]axi_smc_0_M01_AXI_AWADDR;
+  wire [7:0]axi_smc_0_M01_AXI_AWADDR;
   wire axi_smc_0_M01_AXI_AWREADY;
   wire axi_smc_0_M01_AXI_AWVALID;
   wire axi_smc_0_M01_AXI_BREADY;
@@ -240,6 +242,7 @@ module system_design
   wire [0:0]rst_axi_peripheral_aresetn;
   wire [0:0]rst_pixel_peripheral_aresetn;
   wire [0:0]rst_pixel_peripheral_reset;
+  wire [3:0]sw_i;
   wire [0:0]tie_high_dout;
   wire [0:0]tie_low_dout;
   wire video_timing_0_active_o;
@@ -417,6 +420,7 @@ module system_design
         .s_axi_wready(axi_smc_0_M01_AXI_WREADY),
         .s_axi_wstrb(axi_smc_0_M01_AXI_WSTRB),
         .s_axi_wvalid(axi_smc_0_M01_AXI_WVALID),
+        .sw_i(sw_i),
         .vsync_i(video_timing_0_vsync_o),
         .vsync_o(beat_sync_core_0_vsync_o));
   system_design_chart_bram_0_0 chart_bram_0

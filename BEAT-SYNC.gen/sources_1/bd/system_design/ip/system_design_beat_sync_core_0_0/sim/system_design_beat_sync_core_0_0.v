@@ -84,6 +84,7 @@ module system_design_beat_sync_core_0_0 (
   bram_din,
   bram_dout,
   button_i,
+  sw_i,
   pixel_x_i,
   pixel_y_i,
   hsync_i,
@@ -122,9 +123,9 @@ input wire pixel_clk_i;
 input wire pixel_rst_i;
 (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI AWADDR" *)
 (* X_INTERFACE_MODE = "slave" *)
-(* X_INTERFACE_PARAMETER = "XIL_INTERFACENAME S_AXI, PROTOCOL AXI4LITE, DATA_WIDTH 32, ADDR_WIDTH 6, FREQ_HZ 50000000, HAS_BRESP 1, HAS_RRESP 1, HAS_WSTRB 1, ID_WIDTH 0, AWUSER_WIDTH 0, ARUSER_WIDTH 0, WUSER_WIDTH 0, RUSER_WIDTH 0, BUSER_WIDTH 0, READ_WRITE_MODE READ_WRITE, HAS_BURST 0, HAS_LOCK 0, HAS_PROT 0, HAS_CACHE 0, HAS_QOS 0, HAS_REGION 0, SUPPORTS_NARROW_BURST 0, NUM_READ_OUTSTANDING 1, NUM_WRITE_OUTSTANDING 1, MAX_BURST_LENGTH 1, PHASE 0.0, CLK_DOMAIN system_design_processing_system7_0_0_FCLK_CLK0, NUM_READ_THREA\
+(* X_INTERFACE_PARAMETER = "XIL_INTERFACENAME S_AXI, PROTOCOL AXI4LITE, DATA_WIDTH 32, ADDR_WIDTH 8, FREQ_HZ 50000000, HAS_BRESP 1, HAS_RRESP 1, HAS_WSTRB 1, ID_WIDTH 0, AWUSER_WIDTH 0, ARUSER_WIDTH 0, WUSER_WIDTH 0, RUSER_WIDTH 0, BUSER_WIDTH 0, READ_WRITE_MODE READ_WRITE, HAS_BURST 0, HAS_LOCK 0, HAS_PROT 0, HAS_CACHE 0, HAS_QOS 0, HAS_REGION 0, SUPPORTS_NARROW_BURST 0, NUM_READ_OUTSTANDING 1, NUM_WRITE_OUTSTANDING 1, MAX_BURST_LENGTH 1, PHASE 0.0, CLK_DOMAIN system_design_processing_system7_0_0_FCLK_CLK0, NUM_READ_THREA\
 DS 1, NUM_WRITE_THREADS 1, RUSER_BITS_PER_BYTE 0, WUSER_BITS_PER_BYTE 0, INSERT_VIP 0" *)
-input wire [5 : 0] s_axi_awaddr;
+input wire [7 : 0] s_axi_awaddr;
 (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI AWVALID" *)
 input wire s_axi_awvalid;
 (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI AWREADY" *)
@@ -144,7 +145,7 @@ output wire s_axi_bvalid;
 (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI BREADY" *)
 input wire s_axi_bready;
 (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI ARADDR" *)
-input wire [5 : 0] s_axi_araddr;
+input wire [7 : 0] s_axi_araddr;
 (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI ARVALID" *)
 input wire s_axi_arvalid;
 (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI ARREADY" *)
@@ -174,6 +175,7 @@ output wire [31 : 0] bram_din;
 (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_CHART DOUT" *)
 input wire [31 : 0] bram_dout;
 input wire [3 : 0] button_i;
+input wire [3 : 0] sw_i;
 input wire [11 : 0] pixel_x_i;
 input wire [10 : 0] pixel_y_i;
 input wire hsync_i;
@@ -227,6 +229,7 @@ inout wire ac_sda;
     .bram_din(bram_din),
     .bram_dout(bram_dout),
     .button_i(button_i),
+    .sw_i(sw_i),
     .pixel_x_i(pixel_x_i),
     .pixel_y_i(pixel_y_i),
     .hsync_i(hsync_i),

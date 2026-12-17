@@ -89,7 +89,8 @@ COMPONENT system_design
     ac_pbdat : OUT STD_LOGIC;
     ac_muten : OUT STD_LOGIC;
     ac_scl : INOUT STD_LOGIC;
-    ac_sda : INOUT STD_LOGIC
+    ac_sda : INOUT STD_LOGIC;
+    sw_i : IN STD_LOGIC_VECTOR(3 DOWNTO 0)
   );
 END COMPONENT;
 -- COMP_TAG_END ------  End cut for COMPONENT Declaration  ------
@@ -136,7 +137,8 @@ your_instance_name : system_design
     ac_pbdat => ac_pbdat,
     ac_muten => ac_muten,
     ac_scl => ac_scl,
-    ac_sda => ac_sda
+    ac_sda => ac_sda,
+    sw_i => sw_i
   );
 -- INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 

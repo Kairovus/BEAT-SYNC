@@ -20,10 +20,10 @@ module beat_sync_bd_wrapper #(
     (* X_INTERFACE_PARAMETER = "POLARITY ACTIVE_HIGH" *)
     input  wire        pixel_rst_i,
 
-    // AXI4-Lite slave interface
+    // AXI4-Lite slave interface (256-byte register aperture)
     (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI AWADDR" *)
-    (* X_INTERFACE_PARAMETER = "PROTOCOL AXI4LITE, DATA_WIDTH 32, ADDR_WIDTH 6, FREQ_HZ 50000000, HAS_BRESP 1, HAS_RRESP 1, HAS_WSTRB 1" *)
-    input  wire [5:0]  s_axi_awaddr,
+    (* X_INTERFACE_PARAMETER = "PROTOCOL AXI4LITE, DATA_WIDTH 32, ADDR_WIDTH 8, FREQ_HZ 50000000, HAS_BRESP 1, HAS_RRESP 1, HAS_WSTRB 1" *)
+    input  wire [7:0]  s_axi_awaddr,
     (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI AWVALID" *)
     input  wire        s_axi_awvalid,
     (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI AWREADY" *)
@@ -43,7 +43,7 @@ module beat_sync_bd_wrapper #(
     (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI BREADY" *)
     input  wire        s_axi_bready,
     (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI ARADDR" *)
-    input  wire [5:0]  s_axi_araddr,
+    input  wire [7:0]  s_axi_araddr,
     (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI ARVALID" *)
     input  wire        s_axi_arvalid,
     (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI ARREADY" *)
@@ -74,8 +74,9 @@ module beat_sync_bd_wrapper #(
     (* X_INTERFACE_INFO = "xilinx.com:interface:bram:1.0 BRAM_CHART DOUT" *)
     input  wire [31:0] bram_dout,
 
-    // 4-lane buttons (BTN0..BTN3)
+    // 4-lane buttons (BTN0..BTN3) and 4-bit level selection switches (SW0..SW3)
     input  wire [3:0]  button_i,
+    input  wire [3:0]  sw_i,
 
     // 720p video raster input & RBG-packed output for rgb2dvi
     input  wire [11:0] pixel_x_i,
@@ -150,6 +151,7 @@ module beat_sync_bd_wrapper #(
         .chart_bram_en_o       (bram_en),
         .chart_bram_dout_i     (bram_dout),
         .button_i              (button_i),
+        .sw_i                  (sw_i),
         .audio_sample_tick_i   (1'b0),
         .audio_level_i         (32'h0000_0000),
         .audio_fifo_status_i   (audio_fifo_status),
